@@ -19,6 +19,9 @@ final readonly class CuratedListService
 {
     private const string VERSION_KEY = 'curated-lists:published-version';
 
+    /** Bump when PublishedList, CuratedList or what they hold change shape, so old cached objects are ignored. */
+    private const int SCHEMA = 1;
+
     private const array COLUMNS = [
         'imdb_id', 'title', 'year', 'poster', 'type', 'imdb_rating', 'genre', 'sources', 'source_last_fetched_at',
     ];
@@ -33,11 +36,15 @@ final readonly class CuratedListService
             return null;
         }
 
-        return Cache::remember(
+        // Wrapped so a hidden list (null) is cached too; the cache treats a bare null as a miss.
+        /** @var array{published: PublishedList|null} $cached */
+        $cached = Cache::remember(
             $this->cacheKey($list),
             now()->addMonth(),
-            fn (): ?PublishedList => $this->build($list),
+            fn (): array => ['published' => $this->build($list)],
         );
+
+        return $cached['published'];
     }
 
     /**
@@ -129,7 +136,8 @@ final readonly class CuratedListService
     private function cacheKey(CuratedList $list): string
     {
         return sprintf(
-            'curated-lists:published:%s:%s:%s',
+            'curated-lists:published:v%d:%s:%s:%s',
+            self::SCHEMA,
             Cache::get(self::VERSION_KEY, 0),
             $list->slug,
             sha1(serialize($list)),

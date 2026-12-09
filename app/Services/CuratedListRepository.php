@@ -9,11 +9,14 @@ use App\Exceptions\InvalidCuratedListException;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Reads the hand-picked lists in resources/lists. Parsed lists are cached under a hash of the files, so an edited
- * file is picked up on the next request.
+ * Reads the hand-picked lists in resources/lists. Parsed lists are cached for a month under a hash of the files, so an
+ * edited file is picked up on the next request.
  */
 final class CuratedListRepository
 {
+    /** Bump when CuratedList or what it holds change shape, so old cached objects are ignored. */
+    private const int SCHEMA = 1;
+
     /** @var array<string, CuratedList>|null */
     private ?array $lists = null;
 
@@ -31,10 +34,10 @@ final class CuratedListRepository
         $files = glob($this->directory . '/*.php');
         $files = is_array($files) ? $files : [];
         sort($files);
-        $fingerprint = sha1(implode('|', array_map(static fn (string $file): string => $file . ':' . sha1_file($file), $files)));
+        $fingerprint = sha1(implode('|', array_map(static fn (string $file): string => basename($file) . ':' . sha1_file($file), $files)));
 
         /** @var array<string, CuratedList> $lists */
-        $lists = Cache::rememberForever('curated-lists:' . $fingerprint, fn (): array => $this->parse($files));
+        $lists = Cache::remember('curated-lists:v' . self::SCHEMA . ':' . $fingerprint, now()->addMonth(), fn (): array => $this->parse($files));
 
         return $this->lists = $lists;
     }

@@ -95,17 +95,45 @@ test('published lists include only publishable lists', function (): void {
     expect($slugs)->toBe(['complete-list']);
 });
 
-test('forgetting published lists makes the next call see newly stored titles', function (): void {
+test('a published list stays cached until it is forgotten', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    storeListTitles();
+    $service = resolve(CuratedListService::class);
+    expect($service->published('top-thrillers'))->not->toBeNull();
+    MovieDetail::query()->where('imdb_id', 'tt0000005')->delete();
+    expect($service->published('top-thrillers'))->not->toBeNull();
+
+    $service->forgetPublished();
+
+    expect($service->published('top-thrillers'))->toBeNull();
+});
+
+test('a hidden list stays cached until it is forgotten', function (): void {
     useCuratedLists(['top-thrillers' => curatedListData()]);
     storeListTitles();
     MovieDetail::query()->where('imdb_id', 'tt0000005')->delete();
     $service = resolve(CuratedListService::class);
     expect($service->published('top-thrillers'))->toBeNull();
     MovieDetail::factory()->create(['imdb_id' => 'tt0000005']);
+    expect($service->published('top-thrillers'))->toBeNull();
 
     $service->forgetPublished();
 
     expect($service->published('top-thrillers'))->not->toBeNull();
+});
+
+test('published lists survive a cache that serializes them to disk', function (): void {
+    config()->set('cache.default', 'file');
+    config()->set('cache.stores.file.path', sys_get_temp_dir() . '/curated-list-cache-' . bin2hex(random_bytes(6)));
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    storeListTitles(['poster' => 'N/A']);
+    resolve(CuratedListService::class)->published('top-thrillers');
+
+    $published = resolve(CuratedListService::class)->published('top-thrillers');
+
+    expect($published->list->entries[0]->imdbId)->toBe('tt0000001')
+        ->and($published->titles[0]['movie']->poster)->toBe(asset('/assets/images/no-poster.jpg'));
+    $this->get(route('lists.show', 'top-thrillers'))->assertSuccessful();
 });
 
 test('an edited list file is published without forgetting the cache', function (): void {
