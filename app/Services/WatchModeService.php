@@ -18,6 +18,7 @@ final readonly class WatchModeService
 {
     public function __construct(
         private WatchModeClient $watchModeClient,
+        private WatchModeSourceCatalog $watchModeSourceCatalog,
     ) {}
 
     /**
@@ -110,30 +111,7 @@ final readonly class WatchModeService
             return collect();
         }
 
-        // Attach cached metadata
-        $meta = $this->getSources()->keyBy('id');
-
-        return $availability->map(static fn (WatchModeSource $source): array => [
-            'availability' => $source,
-            'meta' => $meta->get($source->sourceId),
-        ])->values();
-    }
-
-    /**
-     * Get all supported streaming sources (metadata)
-     * Cached for 24 hours.
-     *
-     * @return Collection<int, WatchModeSourceMeta>
-     */
-    public function getSources(): Collection
-    {
-        return Cache::remember('watchmode.sources', now()->addDay(), function () {
-            $raw = $this->watchModeClient->get('/sources/');
-
-            return collect($raw)->values()->map(
-                static fn (array $item): WatchModeSourceMeta => WatchModeSourceMeta::fromArray($item),
-            );
-        });
+        return $this->watchModeSourceCatalog->describe($availability);
     }
 
     /**

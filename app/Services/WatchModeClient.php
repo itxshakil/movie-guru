@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Exception;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -26,6 +27,8 @@ final readonly class WatchModeClient
     public const int RATE_LIMIT_PAUSE_SECONDS = 60;
 
     private const string BASE_URL = 'https://api.watchmode.com/v1';
+
+    private const int TIMEOUT_SECONDS = 5;
 
     /**
      * @var array<int, string>
@@ -67,7 +70,7 @@ final readonly class WatchModeClient
 
         try {
             $json = Http::baseUrl(self::BASE_URL)
-                ->timeout(15)
+                ->timeout(self::TIMEOUT_SECONDS)
                 ->get($endpoint, $params)
                 ->throw()
                 ->json();
@@ -79,6 +82,14 @@ final readonly class WatchModeClient
             }
 
             return $json;
+        } catch (ConnectionException $connectionException) {
+            // A timeout or dropped connection is WatchMode's hiccup, not a bug: log it, do not email it.
+            Log::warning('Could not reach WatchMode.', [
+                'endpoint' => $endpoint,
+                'error' => $connectionException->getMessage(),
+            ]);
+
+            return ['error' => 'Could not reach WatchMode'];
         } catch (RequestException $requestException) {
             if (str_contains($requestException->getMessage(), 'Title not found')) {
                 return ['error' => 'Title not found'];
