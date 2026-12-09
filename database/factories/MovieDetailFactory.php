@@ -36,4 +36,17 @@ final class MovieDetailFactory extends Factory
             'views' => $this->faker->numberBetween(0, 5000),
         ];
     }
+
+    /**
+     * Stored WatchMode sources showing the title on the named service, in the shape the title page saves.
+     */
+    public function streamingOn(string $name, string $type = 'sub', string $region = 'IN'): static
+    {
+        return $this->state(fn (): array => [
+            'sources' => [[
+                'availability' => ['sourceId' => 203, 'name' => $name, 'type' => $type, 'region' => $region],
+                'meta' => null,
+            ]],
+        ]);
+    }
 }
