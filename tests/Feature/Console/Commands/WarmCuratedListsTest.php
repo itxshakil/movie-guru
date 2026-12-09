@@ -136,7 +136,10 @@ test('it stops after the limit', function (): void {
 
 test('it refreshes platform sources only with the platforms option', function (): void {
     useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
-    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
+        'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
+        'source_last_fetched_at' => now()->subWeek(),
+    ])->create();
     fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix'));
 
     $this->artisan('lists:warm')->assertFailed();
@@ -152,6 +155,7 @@ test('it names a pick that left its platform', function (): void {
     MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
         'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
         'title' => 'Film ' . ($sequence->index + 1),
+        'source_last_fetched_at' => now()->subWeek(),
     ])->create();
     $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
     fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
@@ -164,7 +168,7 @@ test('it names a pick that left its platform', function (): void {
 test('it keeps the last result when watchmode returns nothing', function (): void {
     useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
     MovieDetail::factory()->count(8)->streamingOn('Netflix')
-        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1), 'source_last_fetched_at' => now()->subWeek()])->create();
     fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), null));
 
     $this->artisan('lists:warm', ['--platforms' => true])->assertSuccessful();
@@ -184,6 +188,7 @@ test('it emails the admin what keeps a list hidden', function (): void {
     MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
         'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
         'title' => 'Film ' . ($sequence->index + 1),
+        'source_last_fetched_at' => now()->subWeek(),
     ])->create();
     $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
     fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
@@ -209,7 +214,7 @@ test('it sends no email when every list is published', function (): void {
 test('a pick that leaves its platform hides a published list straight away', function (): void {
     useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
     MovieDetail::factory()->count(8)->streamingOn('Netflix')
-        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1), 'source_last_fetched_at' => now()->subWeek()])->create();
     expect(resolve(CuratedListService::class)->published('family-on-netflix'))->not->toBeNull();
     $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
     fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
@@ -217,4 +222,36 @@ test('a pick that leaves its platform hides a published list straight away', fun
     $this->artisan('lists:warm', ['--platforms' => true])->assertFailed();
 
     expect(resolve(CuratedListService::class)->published('family-on-netflix'))->toBeNull();
+});
+
+test('it says picks were not checked when watchmode returns nothing for them', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
+        'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
+        'title' => 'Film ' . ($sequence->index + 1),
+        'sources' => null,
+        'source_last_fetched_at' => null,
+    ])->create();
+    fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), null));
+
+    $this->artisan('lists:warm', ['--platforms' => true])
+        ->expectsOutputToContain('Film 4 has not been checked on Netflix yet (list family-on-netflix)')
+        ->expectsOutputToContain('WatchMode returned nothing for 8 titles')
+        ->doesntExpectOutputToContain('is not on Netflix')
+        ->assertFailed();
+});
+
+test('it skips picks whose streaming sources were checked in the last six days', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->streamingOn('Netflix')
+        ->sequence(fn ($sequence): array => [
+            'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
+            'source_last_fetched_at' => $sequence->index === 0 ? now()->subDays(8) : now()->subDays(2),
+        ])->create();
+    fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix'));
+
+    $this->artisan('lists:warm', ['--platforms' => true])->assertSuccessful();
+
+    Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), 'title/tt0000001/sources'));
+    Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'title/tt0000002/sources'));
 });
