@@ -9,6 +9,7 @@ use App\DTOs\WatchModeSource;
 use App\DTOs\WatchModeSourceMeta;
 use App\Enums\WatchModeSearchField;
 use App\Enums\WatchModeType;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -90,7 +91,7 @@ final readonly class WatchModeService
         $raw = $this->watchModeClient->get(sprintf('/title/%s/sources/', $titleId), $params);
 
         // The client already logged or reported real failures; a missing title or a resting key is not one.
-        if (isset($raw['error'])) {
+        if (array_key_exists('error', $raw)) {
             return collect();
         }
 
@@ -128,13 +129,11 @@ final readonly class WatchModeService
             function () use ($titleId): string {
                 $raw = $this->watchModeClient->get(sprintf('/title/%s/details/', $titleId));
 
-                if (isset($raw['error'])) {
+                if (array_key_exists('error', $raw)) {
                     return '';
                 }
 
-                $trailer = isset($raw['trailer']) ? (string) $raw['trailer'] : null;
-
-                return self::extractYoutubeId($trailer) ?? '';
+                return self::extractYoutubeId((string) Arr::get($raw, 'trailer')) ?? '';
             },
         );
 

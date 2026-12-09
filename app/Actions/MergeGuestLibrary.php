@@ -51,7 +51,7 @@ final class MergeGuestLibrary
     private function mergeItem(User $user, array $item): void
     {
         $isWatched = LibraryStatus::from($item['status']) === LibraryStatus::Watched;
-        $reaction = $isWatched && isset($item['reaction']) ? LibraryReaction::from($item['reaction']) : null;
+        $reaction = $isWatched && ($item['reaction'] ?? null) !== null ? LibraryReaction::from($item['reaction']) : null;
         $watchedAt = $isWatched ? $this->resolveWatchedAt($item['watched_at'] ?? null) : null;
 
         $existing = LibraryItem::query()->forUser($user)->where('imdb_id', $item['imdb_id'])->first();

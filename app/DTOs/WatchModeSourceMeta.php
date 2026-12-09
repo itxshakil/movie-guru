@@ -29,8 +29,8 @@ final readonly class WatchModeSourceMeta
             name: (string) $data['name'],
             type: WatchModeSourceType::from((string) $data['type']),
             logo100px: (string) $data['logo_100px'],
-            iosAppstoreUrl: isset($data['ios_appstore_url']) ? (string) $data['ios_appstore_url'] : null,
-            androidPlaystoreUrl: isset($data['android_playstore_url']) ? (string) $data['android_playstore_url'] : null,
+            iosAppstoreUrl: ($data['ios_appstore_url'] ?? null) !== null ? (string) $data['ios_appstore_url'] : null,
+            androidPlaystoreUrl: ($data['android_playstore_url'] ?? null) !== null ? (string) $data['android_playstore_url'] : null,
             regions: array_map(
                 static fn ($r): string => (string) $r,
                 is_array($data['regions'] ?? null) ? $data['regions'] : [],

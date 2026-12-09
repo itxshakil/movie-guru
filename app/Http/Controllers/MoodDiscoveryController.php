@@ -57,7 +57,7 @@ final class MoodDiscoveryController extends Controller
 
     public function show(Request $request, string $mood): Response
     {
-        abort_unless(isset(self::MOODS[$mood]), 404);
+        abort_unless((self::MOODS[$mood] ?? null) !== null, 404);
 
         $config = self::MOODS[$mood];
 
