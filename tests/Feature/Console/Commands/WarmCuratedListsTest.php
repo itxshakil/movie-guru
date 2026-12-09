@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\MovieDetail;
+use App\Services\CuratedListService;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Fakes OMDb so every ID resolves to a valid title, except the given IDs, which OMDb does not know, and the
+ * given broken IDs, whose details cannot be saved (no year).
+ *
+ * @param list<string> $unknownIds
+ * @param list<string> $brokenIds
+ */
+function fakeOmdbTitles(array $unknownIds = [], array $brokenIds = []): void
+{
+    Http::fake([
+        'omdbapi.com/*' => static function (Request $request) use ($unknownIds, $brokenIds) {
+            $imdbId = (string) $request['i'];
+
+            if (in_array($imdbId, $unknownIds, true)) {
+                return Http::response(['Response' => 'False', 'Error' => 'Incorrect IMDb ID.']);
+            }
+
+            return Http::response(array_filter([
+                'Response' => 'True',
+                'Title' => 'Title ' . $imdbId,
+                'Year' => in_array($imdbId, $brokenIds, true) ? null : '2001',
+                'Released' => '01 Jan 2001',
+                'Poster' => 'https://example.com/' . $imdbId . '.jpg',
+                'Type' => 'movie',
+                'imdbRating' => '8.1',
+                'Genre' => 'Thriller',
+                'imdbID' => $imdbId,
+            ], static fn (?string $value): bool => $value !== null));
+        },
+    ]);
+}
+
+/**
+ * Fakes WatchMode so each listed title streams on the given service in India, or returns nothing when null.
+ *
+ * @param array<string, string|null> $servicesByImdbId
+ */
+function fakeWatchModeServices(array $servicesByImdbId): void
+{
+    config()->set('services.watchmode.key', 'key-one');
+    $fakes = ['api.watchmode.com/v1/sources/*' => Http::response([
+        ['id' => 203, 'name' => 'Netflix', 'type' => 'sub', 'logo_100px' => 'https://cdn.example/netflix.png'],
+        ['id' => 26, 'name' => 'Prime Video', 'type' => 'sub', 'logo_100px' => 'https://cdn.example/prime.png'],
+    ])];
+
+    foreach ($servicesByImdbId as $imdbId => $service) {
+        $fakes['api.watchmode.com/v1/title/' . $imdbId . '/sources/*'] = Http::response($service === null ? [] : [
+            ['source_id' => $service === 'Netflix' ? 203 : 26, 'name' => $service, 'type' => 'sub', 'region' => 'IN'],
+        ]);
+    }
+
+    Http::fake($fakes);
+}
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+    Exceptions::fake();
+});
+
+test('it stores every missing title and exits successfully', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles();
+
+    $this->artisan('lists:warm')->assertSuccessful();
+
+    expect(MovieDetail::query()->count())->toBe(8)
+        ->and(resolve(CuratedListService::class)->published('top-thrillers'))->not->toBeNull();
+});
+
+test('it skips titles already stored', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    MovieDetail::factory()->create(['imdb_id' => 'tt0000001']);
+    MovieDetail::factory()->create(['imdb_id' => 'tt0000002']);
+    fakeOmdbTitles();
+
+    $this->artisan('lists:warm')->assertSuccessful();
+
+    Http::assertSentCount(6);
+});
+
+test('it fetches a title shared by two lists once', function (): void {
+    useCuratedLists(['list-one' => curatedListData(), 'list-two' => curatedListData()]);
+    fakeOmdbTitles();
+
+    $this->artisan('lists:warm')->assertSuccessful();
+
+    Http::assertSentCount(8);
+});
+
+test('it reports a bad id, still stores the rest and fails', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles(unknownIds: ['tt0000003']);
+
+    $this->artisan('lists:warm')
+        ->expectsOutputToContain('Could not store tt0000003 for list top-thrillers')
+        ->expectsOutputToContain('top-thrillers is not published')
+        ->assertFailed();
+
+    expect(MovieDetail::query()->count())->toBe(7);
+});
+
+test('it keeps going when one title cannot be saved', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles(brokenIds: ['tt0000002']);
+
+    $this->artisan('lists:warm')
+        ->expectsOutputToContain('Could not store tt0000002 for list top-thrillers')
+        ->assertFailed();
+
+    expect(MovieDetail::query()->pluck('imdb_id')->all())->not->toContain('tt0000002')
+        ->and(MovieDetail::query()->count())->toBe(7);
+});
+
+test('it stops after the limit', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles();
+
+    $this->artisan('lists:warm', ['--limit' => 2])->assertFailed();
+
+    Http::assertSentCount(2);
+});
+
+test('it refreshes platform sources only with the platforms option', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+    fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix'));
+
+    $this->artisan('lists:warm')->assertFailed();
+    Http::assertNothingSent();
+
+    $this->artisan('lists:warm', ['--platforms' => true])->assertSuccessful();
+
+    expect(resolve(CuratedListService::class)->published('family-on-netflix'))->not->toBeNull();
+});
+
+test('it names a pick that left its platform', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
+        'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
+        'title' => 'Film ' . ($sequence->index + 1),
+    ])->create();
+    $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
+    fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
+
+    $this->artisan('lists:warm', ['--platforms' => true])
+        ->expectsOutputToContain('Film 4 is not on Netflix in India (list family-on-netflix)')
+        ->assertFailed();
+});
+
+test('it keeps the last result when watchmode returns nothing', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->streamingOn('Netflix')
+        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+    fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), null));
+
+    $this->artisan('lists:warm', ['--platforms' => true])->assertSuccessful();
+
+    expect(resolve(CuratedListService::class)->published('family-on-netflix'))->not->toBeNull();
+});
+
+test('it is scheduled daily for titles and weekly for platforms', function (): void {
+    $this->artisan('schedule:list')
+        ->expectsOutputToContain('lists:warm')
+        ->expectsOutputToContain('lists:warm --platforms');
+});
