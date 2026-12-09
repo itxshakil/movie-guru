@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\DTOs\PublishedList;
 use App\Models\MovieDetail;
 use App\Models\Search;
+use App\Services\CuratedListService;
 use Illuminate\Console\Command;
 use Illuminate\Support\LazyCollection;
 use Spatie\Sitemap\Sitemap;
@@ -17,7 +19,7 @@ final class SitemapGenerator extends Command
 {
     protected $signature = 'sitemap:generate {--limit=1000 : Number of top searches and movies to include}';
 
-    public function handle(): void
+    public function handle(CuratedListService $curatedListService): void
     {
         $sitemap = Sitemap::create();
 
@@ -25,7 +27,12 @@ final class SitemapGenerator extends Command
             ->add(Url::create('/'))
             ->add(Url::create('/privacy'))
             ->add(Url::create('/terms'))
-            ->add(Url::create('/contact'));
+            ->add(Url::create('/contact'))
+            ->add(Url::create('/lists'));
+
+        foreach ($curatedListService->publishedLists() as $published) {
+            $sitemap->add($this->listUrl($published));
+        }
 
         $limit = (int) $this->option('limit');
 
@@ -40,6 +47,11 @@ final class SitemapGenerator extends Command
         $sitemap->writeToFile(public_path('sitemap.xml'));
 
         $this->info('Sitemap has been generated!');
+    }
+
+    private function listUrl(PublishedList $published): Url
+    {
+        return Url::create('/lists/' . $published->list->slug)->setLastModificationDate($published->list->updatedOn);
     }
 
     /**

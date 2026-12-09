@@ -25,6 +25,9 @@ import {Link} from '@inertiajs/vue3';
                                 <Link :href="route('mood.index')" class="hover:underline">Mood</Link>
                             </li>
                             <li class="mb-4">
+                                <Link :href="route('lists.index')" class="hover:underline">Lists</Link>
+                            </li>
+                            <li class="mb-4">
                                 <Link :href="route('movie-match.create')" class="hover:underline">Movie Match</Link>
                             </li>
                             <li class="mb-4">

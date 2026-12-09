@@ -65,9 +65,9 @@ const submitTitleBarSearch = () => {
                         item.showsCount ? 'app-header__watchlist' : 'app-header__link',
                     ]"
                     :href="route(item.route)"
-                    class="app-header__control relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+                    class="app-header__control relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                 >
-                    <component :is="item.icon" class="h-4 w-4"/>
+                    <component :is="item.icon" class="h-4 w-4 shrink-0"/>
                     {{ item.label }}
                     <span
                         v-if="item.showsCount && watchlist.length > 0"

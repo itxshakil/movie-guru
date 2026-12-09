@@ -12,7 +12,7 @@ const {watchlist} = useWatchlist();
         aria-label="Primary"
         class="app-tab-bar fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-gray-800 dark:bg-gray-950/90"
     >
-        <ul class="mx-auto grid h-16 max-w-md grid-cols-4">
+        <ul class="mx-auto grid h-16 max-w-md auto-cols-fr grid-flow-col">
             <li v-for="item in NAV_ITEMS" :key="item.route">
                 <Link
                     :aria-current="item.match(page.url) ? 'page' : undefined"
