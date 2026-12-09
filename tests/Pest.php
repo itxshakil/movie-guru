@@ -73,3 +73,46 @@ function fakeOmdbSearchResponse(string $totalResults = '25'): void
         ]),
     ]);
 }
+
+/**
+ * A valid curated list file's contents, with eight entries tt0000001 to tt0000008 unless overridden.
+ *
+ * @param  array<string, mixed> $overrides
+ * @return array<string, mixed>
+ */
+function curatedListData(array $overrides = []): array
+{
+    return [
+        'title' => 'Top Thrillers',
+        'intro' => 'Films that keep you on the edge of your seat.',
+        'description' => 'The best thrillers to watch tonight.',
+        'type' => 'movie',
+        'updated_on' => '2026-12',
+        'suggest' => ['genres' => ['Thriller'], 'min_rating' => 7.5],
+        'entries' => array_map(
+            static fn (int $number): array => ['imdb_id' => sprintf('tt%07d', $number), 'why' => 'Reason ' . $number . '.'],
+            range(1, 8),
+        ),
+        ...$overrides,
+    ];
+}
+
+/**
+ * Writes the given lists (slug => file contents) to a fresh directory and points the app at it.
+ *
+ * @param array<string, array<string, mixed>> $lists
+ */
+function useCuratedLists(array $lists): string
+{
+    $directory = sys_get_temp_dir() . '/curated-lists-' . bin2hex(random_bytes(6));
+    mkdir($directory);
+    register_shutdown_function(static fn () => array_map(unlink(...), (array) glob($directory . '/*')) && rmdir($directory));
+
+    foreach ($lists as $slug => $data) {
+        file_put_contents(sprintf('%s/%s.php', $directory, $slug), '<?php return ' . var_export($data, true) . ';');
+    }
+
+    config()->set('lists.path', $directory);
+
+    return $directory;
+}
