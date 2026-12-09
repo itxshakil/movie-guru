@@ -6,20 +6,6 @@ use App\Models\MovieDetail;
 use App\Services\CuratedListRepository;
 use App\Services\CuratedListService;
 
-/**
- * Stores every title of a list made by curatedListData(), optionally with extra factory state.
- *
- * @param array<string, mixed> $attributes
- */
-function storeListTitles(array $attributes = [], ?callable $state = null): void
-{
-    foreach (range(1, 8) as $number) {
-        $factory = MovieDetail::factory();
-        $factory = $state !== null ? $state($factory) : $factory;
-        $factory->create(['imdb_id' => sprintf('tt%07d', $number), ...$attributes]);
-    }
-}
-
 test('it publishes a list whose titles are all stored in file order with ranks from one', function (): void {
     useCuratedLists(['top-thrillers' => curatedListData()]);
     storeListTitles();

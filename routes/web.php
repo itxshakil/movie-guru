@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\CuratedListController;
 use App\Http\Controllers\DetailController;
 use App\Http\Controllers\HiddenGemController;
 use App\Http\Controllers\HomeController;
@@ -50,6 +51,9 @@ Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->middleware(['au
 
 Route::get('/mood', [MoodDiscoveryController::class, 'index'])->name('mood.index');
 Route::get('/mood/{mood}', [MoodDiscoveryController::class, 'show'])->name('mood.show');
+
+Route::get('/lists', [CuratedListController::class, 'index'])->name('lists.index');
+Route::get('/lists/{slug}', [CuratedListController::class, 'show'])->name('lists.show')->where('slug', '[a-z0-9-]+');
 
 Route::get('/movie-match', [MovieMatchController::class, 'create'])->name('movie-match.create');
 Route::post('/movie-match', [MovieMatchController::class, 'store'])->name('movie-match.store');

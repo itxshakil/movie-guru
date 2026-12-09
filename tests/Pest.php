@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\MovieDetail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -115,4 +116,18 @@ function useCuratedLists(array $lists): string
     config()->set('lists.path', $directory);
 
     return $directory;
+}
+
+/**
+ * Stores every title of a list made by curatedListData(), optionally with extra factory state.
+ *
+ * @param array<string, mixed> $attributes
+ */
+function storeListTitles(array $attributes = [], ?callable $state = null): void
+{
+    foreach (range(1, 8) as $number) {
+        $factory = MovieDetail::factory();
+        $factory = $state !== null ? $state($factory) : $factory;
+        $factory->create(['imdb_id' => sprintf('tt%07d', $number), ...$attributes]);
+    }
 }
