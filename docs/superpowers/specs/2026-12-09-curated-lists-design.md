@@ -70,6 +70,7 @@ There is no admin panel and the owner deploys with git, so lists are reviewed an
 Each file holds:
 - `title` (page heading and meta title), `intro` (2 to 3 sentences), `description` (meta description, under 160 characters).
 - `type`: `movie`, `series` or `mixed`.
+- `updated_on`: the month the picks were last revised (`YYYY-MM`).
 - `platform` (optional): `netflix`, `prime`, `sonyliv`, `youtube` and so on, mapped to WatchMode source IDs in one place.
 - `entries`: ordered list of `imdb_id` and `why` (one sentence, our words).
 
@@ -85,6 +86,8 @@ A Pest test loads every file in `resources/lists`, so a bad list fails CI before
 - Each entry renders rank, poster (lazy-loaded), title, year, IMDb rating, the `why` line, and links to `/movie/{imdb_id}`.
 - Platform lists show "Checked on {date}" under the intro, using the date of the last successful WatchMode check.
 - Meta: `PageMeta` with the list title, description, canonical `/lists/{slug}`, and the first entry's poster as the share image.
+- Every list page shows "Updated {Month Year}" from `updated_on`.
+- Entry cards are compact (shorter than the grid cards on other pages) and have a light animation: a short fade-and-rise as they enter the screen and a small lift on hover, both switched off for visitors who ask for reduced motion (owner's request).
 - Visual style follows the existing Mood and Search pages (Tailwind, dark mode); the exact layout is a design step in the plan.
 
 ### Making sure every title is stored (Claude's call)
@@ -100,6 +103,12 @@ A list is published only when every one of its entries is stored (Claude's call)
 Partial lists are never shown: a "Top 10" with 9 titles would either leave a gap in the ranks or stop matching its own title.
 An unpublished list returns 404 and is left out of the index and the sitemap.
 Pages never fetch from OMDb.
+
+### Monthly updates (owner's decision: update in place)
+
+Lists are revised monthly and keep the same URL, so each page keeps building search ranking.
+A revision edits the list file and bumps `updated_on`; old versions live only in git history.
+The sitemap gives each list page a `lastmod` from `updated_on`.
 
 ### Sitemap and navigation
 
@@ -142,12 +151,13 @@ Pages never call WatchMode.
 ## Left to the builder
 
 - Exact page layout and components, following the existing Mood/Search pages.
-- Cache key and lifetime for the parsed lists.
 - Whether the daily `lists:warm` runs as a scheduled command or a queued job.
 
 ## Decisions from the builder check
 
 - Platform availability: checked with WatchMode (owner's decision).
+- Monthly revisions update in place (owner's decision).
+- Caching: parsed list files cached until their contents change; page data cached for a day and cleared by every `lists:warm` run (Claude's call, after the owner asked about a monthly cache).
 - Warm-up quota and synchronous storage: Claude's call (see Making sure every title is stored).
 - Incomplete lists are never published: Claude's call.
 - Weekly platform re-check: Claude's call.
