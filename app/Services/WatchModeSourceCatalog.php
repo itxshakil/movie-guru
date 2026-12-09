@@ -13,10 +13,14 @@ use Throwable;
 /**
  * The streaming services WatchMode knows about (names and logos), cached for a day.
  *
- * A failed lookup returns an empty list and is not cached, so the next caller tries again.
+ * A failed lookup is remembered as an empty list for a few minutes only: long enough that an outage
+ * does not cost a WatchMode request on every view, short enough that sources come back soon after.
+ * Without names and logos the sources would render as blank cards, so none are described meanwhile.
  */
 final readonly class WatchModeSourceCatalog
 {
+    public const int RETRY_AFTER_FAILURE_SECONDS = 300;
+
     private const string CACHE_KEY = 'watchmode.sources';
 
     public function __construct(
@@ -24,10 +28,7 @@ final readonly class WatchModeSourceCatalog
     ) {}
 
     /**
-     * Pairs each availability with its service's name and logo.
-     *
-     * Returns nothing when the catalogue cannot be loaded: without names and logos the sources
-     * would render as blank cards, so the caller should try again on a later view.
+     * Pairs each availability with its service's name and logo, or returns nothing while the catalogue is unavailable.
      *
      * @param  Collection<array-key, WatchModeSource>                                                $availability
      * @return Collection<int, array{availability: WatchModeSource, meta: WatchModeSourceMeta|null}>
@@ -62,14 +63,10 @@ final readonly class WatchModeSourceCatalog
         }
 
         $raw = $this->watchModeClient->get('/sources/');
+        $hasFailed = array_key_exists('error', $raw);
+        $sources = $hasFailed ? collect() : collect($raw)->values()->map(WatchModeSourceMeta::fromArray(...));
 
-        if (array_key_exists('error', $raw)) {
-            return collect();
-        }
-
-        $sources = collect($raw)->values()->map(WatchModeSourceMeta::fromArray(...));
-
-        Cache::put(self::CACHE_KEY, $sources, now()->addDay());
+        Cache::put(self::CACHE_KEY, $sources, $hasFailed ? self::RETRY_AFTER_FAILURE_SECONDS : now()->addDay());
 
         return $sources;
     }

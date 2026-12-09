@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\MovieDetail;
+use App\Services\WatchModeSourceCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
@@ -163,41 +164,32 @@ test('a title the catalogue knows nothing about still gets a generic title and a
         ->toContain('<link rel="canonical" href="' . url('/movie/tt0000010') . '" inertia="canonical">');
 });
 
-test('a title view does not save streaming sources without their names and logos when watchmode cannot list its services', function (): void {
+test('a title view saves streaming sources only once watchmode can name their services again', function (): void {
     config()->set('services.watchmode.key', 'key-one');
     Http::preventStrayRequests();
     Http::fake([
         'api.watchmode.com/v1/title/tt7000010/sources/*' => Http::response([WATCHMODE_NETFLIX_AVAILABILITY]),
         'api.watchmode.com/v1/title/tt7000010/details/*' => Http::response(['trailer' => null]),
-        'api.watchmode.com/v1/sources/*' => Http::response(['success' => false, 'statusMessage' => 'Bad Gateway'], 502),
-    ]);
-    Exceptions::fake();
-    $movie = MovieDetail::factory()->create(['imdb_id' => 'tt7000010', 'omdb_last_fetched_at' => now()]);
-
-    $this->get('/movie/' . $movie->imdb_id, ['User-Agent' => BROWSER_USER_AGENT])->assertSuccessful();
-
-    expect($movie->refresh()->sources)->toBeEmpty();
-    Exceptions::assertNotReported(TypeError::class);
-});
-
-test('a title view saves streaming sources once watchmode lists its services again', function (): void {
-    config()->set('services.watchmode.key', 'key-one');
-    Http::preventStrayRequests();
-    Http::fake([
-        'api.watchmode.com/v1/title/tt7000011/sources/*' => Http::response([WATCHMODE_NETFLIX_AVAILABILITY]),
-        'api.watchmode.com/v1/title/tt7000011/details/*' => Http::response(['trailer' => null]),
         'api.watchmode.com/v1/sources/*' => Http::sequence()
             ->push(['success' => false, 'statusMessage' => 'Bad Gateway'], 502)
             ->push([['id' => 203, 'name' => 'Netflix', 'type' => 'sub', 'logo_100px' => 'https://cdn.example/netflix.png']]),
     ]);
     Exceptions::fake();
-    $movie = MovieDetail::factory()->create(['imdb_id' => 'tt7000011', 'omdb_last_fetched_at' => now()]);
-    $this->get('/movie/' . $movie->imdb_id, ['User-Agent' => BROWSER_USER_AGENT])->assertSuccessful();
+    $movie = MovieDetail::factory()->create(['imdb_id' => 'tt7000010', 'omdb_last_fetched_at' => now()]);
 
     $this->get('/movie/' . $movie->imdb_id, ['User-Agent' => BROWSER_USER_AGENT])->assertSuccessful();
+    $sourcesDuringOutage = $movie->refresh()->sources;
+    $this->get('/movie/' . $movie->imdb_id, ['User-Agent' => BROWSER_USER_AGENT])->assertSuccessful();
+    $sourcesWhileWaiting = $movie->refresh()->sources;
+    $this->travel(WatchModeSourceCatalog::RETRY_AFTER_FAILURE_SECONDS + 1)->seconds();
+    $this->get('/movie/' . $movie->imdb_id, ['User-Agent' => BROWSER_USER_AGENT])->assertSuccessful();
 
-    expect($movie->refresh()->sources)->toHaveCount(1)
+    expect($sourcesDuringOutage)->toBeEmpty()
+        ->and($sourcesWhileWaiting)->toBeEmpty()
+        ->and($movie->refresh()->sources)->toHaveCount(1)
         ->and($movie->sources[0]['meta']['name'])->toBe('Netflix');
+    Exceptions::assertNotReported(TypeError::class);
+    Http::assertSentCount(6);
 });
 
 test('a watchmode connection failure leaves the title page working and is only logged', function (): void {
