@@ -79,6 +79,45 @@ it('sends monthly admin digest with top searches populated', function (): void {
     );
 });
 
+it('suggests new titles for curated lists in the monthly digest', function (): void {
+    Mail::fake();
+    Notification::fake();
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    storeListTitles(['imdb_rating' => '7.9']);
+    MovieDetail::factory()->create([
+        'imdb_id' => 'tt1000001',
+        'title' => 'A New Thriller',
+        'type' => 'movie',
+        'genre' => 'Thriller',
+        'imdb_rating' => '8.6',
+        'created_at' => now()->subDays(3),
+    ]);
+
+    $this->artisan('admin:digest', ['type' => 'monthly'])->assertExitCode(Command::SUCCESS);
+
+    Mail::assertQueued(AdminDigestMail::class, function (AdminDigestMail $mail): bool {
+        $html = $mail->render();
+
+        return $mail->data->listSuggestions[0]->slug === 'top-thrillers'
+            && str_contains($html, 'New picks for your lists')
+            && str_contains($html, 'A New Thriller')
+            && str_contains($html, route('movie.detail.full', 'tt1000001'));
+    });
+});
+
+it('leaves list suggestions out of the weekly digest', function (): void {
+    Mail::fake();
+    Notification::fake();
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    storeListTitles(['imdb_rating' => '7.9']);
+    MovieDetail::factory()->create(['genre' => 'Thriller', 'imdb_rating' => '8.6', 'created_at' => now()->subDays(3)]);
+
+    $this->artisan('admin:digest', ['type' => 'weekly'])->assertExitCode(Command::SUCCESS);
+
+    Mail::assertQueued(AdminDigestMail::class, fn (AdminDigestMail $mail): bool => $mail->data->listSuggestions === []
+        && ! str_contains($mail->render(), 'New picks for your lists'));
+});
+
 it('excludes activity from outside the digest period', function (): void {
     Mail::fake();
     Notification::fake();

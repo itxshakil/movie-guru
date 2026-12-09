@@ -119,6 +119,37 @@
                                     </td>
                                 </tr>
                             @endif
+
+                            @if(count($data->listSuggestions) > 0)
+                                <!-- New picks for curated lists -->
+                                <tr>
+                                    <td style="padding:0 0 8px;">
+                                        <p style="margin:0 0 16px;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#86868b;">
+                                            New picks for your lists</p>
+                                    </td>
+                                </tr>
+                                @foreach($data->listSuggestions as $suggestions)
+                                    <tr>
+                                        <td style="padding:0 0 24px;">
+                                            <p style="margin:0 0 8px;font-size:15px;font-weight:600;color:#1d1d1f;">
+                                                <a href="{{ route('lists.show', $suggestions->slug) }}" style="color:#1d1d1f;text-decoration:none;">{{ $suggestions->title }}</a>
+                                            </p>
+                                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                                                   style="border:1px solid #e8e8ed;border-radius:16px;overflow:hidden;">
+                                                @foreach($suggestions->titles as $title)
+                                                    <tr>
+                                                        <td style="padding:14px 20px;{{ $loop->last ? '' : 'border-bottom:1px solid #e8e8ed;' }}font-size:14px;">
+                                                            <a href="{{ route('movie.detail.full', $title['imdb_id']) }}" style="color:#0071e3;text-decoration:none;">{{ $title['title'] }}</a>
+                                                            <span style="color:#86868b;">{{ $title['year'] }} · {{ $title['imdb_id'] }}</span>
+                                                        </td>
+                                                        <td align="right" style="padding:14px 20px;{{ $loop->last ? '' : 'border-bottom:1px solid #e8e8ed;' }}font-size:14px;color:#86868b;">IMDb {{ $title['imdb_rating'] }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </table>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            @endif
                         </table>
                     </td>
                 </tr>

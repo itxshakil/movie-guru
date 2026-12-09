@@ -11,6 +11,7 @@ final readonly class AdminDigestData
     /**
      * @param array<int, array{name: string, email: string}> $newSignups
      * @param array<int, array{query: string, count: int}>   $topSearches
+     * @param list<ListSuggestions>                          $listSuggestions
      */
     public function __construct(
         public string $type,
@@ -25,5 +26,6 @@ final readonly class AdminDigestData
         public int $newMoviesCount,
         public int $errorLogCount,
         public array $topSearches = [],
+        public array $listSuggestions = [],
     ) {}
 }
