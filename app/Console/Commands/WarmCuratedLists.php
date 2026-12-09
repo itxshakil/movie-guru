@@ -43,7 +43,14 @@ final class WarmCuratedLists extends Command
 
         $refreshed = $this->option('platforms') === true
             ? $curatedListWarmer->refreshPlatformSources($lists)
-            : ['refreshed' => 0, 'failed' => []];
+            : ['refreshed' => 0, 'unanswered' => 0, 'failed' => []];
+
+        if ($refreshed['unanswered'] > 0) {
+            $this->problem(sprintf(
+                'WatchMode returned nothing for %d titles (its quota may be used up, or it is down); their last result was kept. Run lists:warm --platforms again later.',
+                $refreshed['unanswered'],
+            ));
+        }
 
         foreach ($refreshed['failed'] as $imdbId) {
             $this->problem('Could not refresh streaming sources for ' . $imdbId);
@@ -81,7 +88,7 @@ final class WarmCuratedLists extends Command
             $unavailable = $curatedListService->unavailable($list);
             $this->reportUnavailable($list, $unavailable);
             $this->problem(sprintf(
-                '%s is not published: %d missing, %d not on its platform.',
+                '%s is not published: %d missing, %d not confirmed on its platform.',
                 $list->slug,
                 count($curatedListService->missing($list)),
                 count($unavailable),
@@ -96,15 +103,15 @@ final class WarmCuratedLists extends Command
      */
     private function reportUnavailable(CuratedList $list, array $imdbIds): void
     {
-        $titles = MovieDetail::query()->whereIn('imdb_id', $imdbIds)->pluck('title', 'imdb_id');
+        $titles = MovieDetail::query()->whereIn('imdb_id', $imdbIds)->get(['imdb_id', 'title', 'source_last_fetched_at'])->keyBy('imdb_id');
 
         foreach ($imdbIds as $imdbId) {
-            $this->problem(sprintf(
-                '%s is not on %s in India (list %s)',
-                $titles->get($imdbId, $imdbId),
-                $list->platform?->label(),
-                $list->slug,
-            ));
+            $movie = $titles->get($imdbId);
+            $format = $movie?->source_last_fetched_at === null
+                ? '%s has not been checked on %s yet (list %s)'
+                : '%s is not on %s in India (list %s)';
+
+            $this->problem(sprintf($format, $movie->title ?? $imdbId, $list->platform?->label(), $list->slug));
         }
     }
 }
