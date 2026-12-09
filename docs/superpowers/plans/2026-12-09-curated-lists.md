@@ -18,7 +18,7 @@
 - Pages never call OMDb or WatchMode. Tests for page requests call `Http::preventStrayRequests()`.
 - A list file must have at least 8 entries. A list is published only when every entry is stored; a platform list also only when every pick streams on its platform.
 - `lists:warm` never uses `findForBot()` or `omdb.bot_daily_budget`; default `--limit` is 300.
-- Platform re-check is weekly; title warm-up is daily.
+- Platform re-check is weekly; title warm-up is daily; list pages are cached for a month and cleared on change; new-title suggestions arrive in the monthly admin digest and are never added automatically.
 - No em dashes in copy, code comments or docs; use "-".
 - Run `vendor/bin/pint --dirty --format agent` after PHP edits; run the narrowest tests with `php artisan test --compact <path>`.
 
@@ -35,7 +35,7 @@
 ### Task 1: List files, DTOs and repository
 
 **Files:**
-- Create: `app/Enums/StreamingPlatform.php`, `app/DTOs/CuratedList.php`, `app/DTOs/CuratedListEntry.php`, `app/Services/CuratedListRepository.php`, `app/Exceptions/InvalidCuratedListException.php`, `config/lists.php`
+- Create: `app/Enums/StreamingPlatform.php`, `app/DTOs/SuggestionRules.php`, `app/DTOs/CuratedList.php`, `app/DTOs/CuratedListEntry.php`, `app/Services/CuratedListRepository.php`, `app/Exceptions/InvalidCuratedListException.php`, `config/lists.php`
 - Create: `tests/Fixtures/lists/valid-list.php`, `tests/Fixtures/lists/platform-list.php`
 - Test: `tests/Feature/CuratedListRepositoryTest.php`
 
@@ -43,7 +43,8 @@
 - Produces:
   - `enum StreamingPlatform: string { Netflix = 'netflix'; PrimeVideo = 'prime'; SonyLiv = 'sonyliv'; YouTube = 'youtube'; }` with `label(): string` ("Netflix", "Prime Video", "SonyLIV", "YouTube") and `isAvailableIn(array $sources): bool` (implemented in Task 3).
   - `final readonly class CuratedListEntry { public function __construct(public string $imdbId, public string $why) {} }`
-  - `final readonly class CuratedList { public function __construct(public string $slug, public string $title, public string $intro, public string $description, public string $type, public ?StreamingPlatform $platform, public CarbonImmutable $updatedOn, public array $entries) {} }`; `updated_on` in the file is `YYYY-MM`, parsed to the first day of that month where `$entries` is `list<CuratedListEntry>` and `$type` is one of `movie`, `series`, `mixed`.
+  - `final readonly class CuratedList { public function __construct(public string $slug, public string $title, public string $intro, public string $description, public string $type, public ?StreamingPlatform $platform, public CarbonImmutable $updatedOn, public array $entries, public SuggestionRules $suggest) {} }`; `updated_on` in the file is `YYYY-MM`, parsed to the first day of that month where `$entries` is `list<CuratedListEntry>` and `$type` is one of `movie`, `series`, `mixed`.
+  - `final readonly class SuggestionRules { public function __construct(public array $genres, public float $minRating, public ?string $language = null, public array $rated = []) {} }` in `app/DTOs/SuggestionRules.php`, from the file's `suggest` key (`genres` non-empty list of strings and `min_rating` required).
   - `CuratedListRepository::__construct(string $directory)`, bound in `AppServiceProvider` with `config('lists.path')` (default `resource_path('lists')`).
   - `CuratedListRepository::all(): array<string, CuratedList>` keyed by slug (file name without `.php`), sorted by file name.
   - `CuratedListRepository::find(string $slug): ?CuratedList`, looking up the slug in `all()` only.
@@ -52,7 +53,7 @@
 - [ ] **Step 1: Write the failing tests** in `tests/Feature/CuratedListRepositoryTest.php`, pointing the repository at `tests/Fixtures/lists` (or a temp directory per case):
   - `it loads a list file into a CuratedList in file order`: slug `valid-list`, title, intro, description, type `movie`, platform `null`, 8 entries, `entries[0]->imdbId === 'tt0111161'`.
   - `it reads the platform of a platform list`: `platform-list` has `platform === StreamingPlatform::Netflix`.
-  - `it rejects a list with fewer than 8 entries`, `it rejects a duplicate imdb id`, `it rejects a malformed imdb id` (anything not matching `/^tt\d{7,9}$/`), `it rejects an unknown type`, `it rejects an unknown platform`, `it rejects a missing title`, `it rejects a missing or malformed updated_on`: each expects `InvalidCuratedListException` whose message names the file.
+  - `it rejects a list with fewer than 8 entries`, `it rejects a duplicate imdb id`, `it rejects a malformed imdb id` (anything not matching `/^tt\d{7,9}$/`), `it rejects an unknown type`, `it rejects an unknown platform`, `it rejects a missing title`, `it rejects a missing or malformed updated_on`, `it rejects missing suggest rules`: each expects `InvalidCuratedListException` whose message names the file.
   - `it finds nothing for an unknown slug`: `find('nope')` is `null`.
 - [ ] **Step 2: Run** `php artisan test --compact tests/Feature/CuratedListRepositoryTest.php`. Expected: FAIL, classes not found.
 - [ ] **Step 3: Implement** the enum (cases and `label()` only), DTOs, exception, `config/lists.php` (`'path' => resource_path('lists')`), and the repository. Load files with `require` inside a closure, validate, build DTOs. Cache the parsed result with `Cache::rememberForever('curated-lists:' . <sha1 of every file's name and contents>, ...)`, so an edited file is picked up on the next request without a deploy step, and memoize per instance. Test `it picks up an edited list file without clearing the cache`.
@@ -101,7 +102,7 @@
   - `it requires a free source for youtube lists`: YouTube with `type => 'rent'` is not available; `type => 'free'` is.
   - `publishedLists lists only publishable lists`.
 - [ ] **Step 2: Run** `php artisan test --compact tests/Feature/CuratedListServiceTest.php`. Expected: FAIL.
-- [ ] **Step 3: Implement** the enum method, DTO and service. Cache `published()` and `publishedLists()` results for a day under keys starting `curated-lists:published:`, and add `CuratedListService::forgetPublished(): void` that clears them (use a cache tag-free approach: a version number stored in the cache and included in every key, bumped by `forgetPublished()`). Test `forgetPublished makes the next call see newly stored titles`.
+- [ ] **Step 3: Implement** the enum method, DTO and service. Cache `published()` and `publishedLists()` results for a month under keys starting `curated-lists:published:`, and add `CuratedListService::forgetPublished(): void` that clears them (use a cache tag-free approach: a version number stored in the cache and included in every key, bumped by `forgetPublished()`). Test `forgetPublished makes the next call see newly stored titles`.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: publish curated lists only when complete and available`.
 
@@ -144,7 +145,7 @@
   - `it names a pick that left its platform`: output includes the title and "Netflix"; exit `1`.
   - `it keeps the last result when watchmode returns nothing`: stored Netflix sources stay, list stays published, exit `0`.
 - [ ] **Step 2: Run** `php artisan test --compact tests/Feature/Console/WarmCuratedListsTest.php`. Expected: FAIL.
-- [ ] **Step 3: Implement** the command (catch `Throwable` per ID, `report()` it, continue; call `CuratedListService::forgetPublished()` at the end of every run). Schedule in `routes/console.php`: `Schedule::command('lists:warm')->dailyAt('03:00')->timezone('Asia/Kolkata');` and `Schedule::command('lists:warm --platforms')->weekly()->sundays()->at('03:30')->timezone('Asia/Kolkata');`.
+- [ ] **Step 3: Implement** the command (catch `Throwable` per ID, `report()` it, continue; call `CuratedListService::forgetPublished()` at the end of a run that stored a title or refreshed sources). Schedule in `routes/console.php`: `Schedule::command('lists:warm')->dailyAt('03:00')->timezone('Asia/Kolkata');` and `Schedule::command('lists:warm --platforms')->weekly()->sundays()->at('03:30')->timezone('Asia/Kolkata');`.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: warm curated lists from OMDb and check platform availability`.
 
@@ -194,7 +195,31 @@
 - [ ] **Step 4: Run** the test, `npm run build`, `npm run test:js`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: link curated lists from the sitemap and navigation`.
 
-### Task 8: Launch lists
+### Task 8: Monthly suggestions in the admin digest
+
+**Files:**
+- Create: `app/Services/ListSuggestionService.php`, `app/DTOs/ListSuggestions.php`
+- Modify: `app/DTOs/AdminDigestData.php` (add `public array $listSuggestions = []`), `app/Services/AdminDigestService.php` (fill it for the `monthly` type only), the admin digest email view in `resources/views/emails/` (new "New picks for your lists" section, hidden when empty)
+- Test: `tests/Feature/ListSuggestionServiceTest.php`, and extend the existing admin digest test
+
+**Interfaces:**
+- Consumes: `CuratedListRepository::all()`, `SuggestionRules`, `StreamingPlatform::isAvailableIn()`.
+- Produces:
+  - `final readonly class ListSuggestions { public function __construct(public CuratedList $list, public array $titles) {} }` with `$titles` as `list<MovieDetail>` (at most 5, highest rating first).
+  - `ListSuggestionService::forPeriod(CarbonImmutable $start, CarbonImmutable $end): list<ListSuggestions>`, only lists with at least one suggestion. One query per list over `movie_details` with `created_at` in the period, `type` matching (skipped for `mixed`), any `genre like %X%`, `imdb_rating >= max(min_rating, lowest rating among the list's stored picks)` (strictly above the lowest pick), optional `details->Language like %X%`, optional `details->Rated in (...)`, `imdb_id not in` the list; platform filtering in PHP on the stored `sources`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `it suggests matching titles stored during the period, best rated first, at most five`.
+  - `it skips titles already on the list, outside the period, of the wrong type or genre, or not above the lowest pick`.
+  - `it applies the language and rating rules` (a Hindi rule excludes an English title; a `rated: [U, PG]` rule excludes an `A` title).
+  - `it only suggests titles on the platform for platform lists`.
+  - Digest: `the monthly digest lists suggestions per list` and `the weekly digest has none`.
+- [ ] **Step 2: Run** `php artisan test --compact tests/Feature/ListSuggestionServiceTest.php` and the digest test. Expected: FAIL.
+- [ ] **Step 3: Implement** the service, DTO, digest data, and the email section (list title, then each suggestion's title, year, rating and a link to its Movie Guru page).
+- [ ] **Step 4: Run** the tests. Expected: PASS.
+- [ ] **Step 5: Commit** `feat: suggest new titles for curated lists in the monthly digest`.
+
+### Task 9: Launch lists
 
 **Files:**
 - Create: 12 files in `resources/lists/`: `films-to-see-in-your-lifetime.php` (50 entries), `top-10-thrillers.php`, `top-10-indian-family-movies.php`, `family-movies-on-netflix-india.php` (platform `netflix`), `family-movies-on-prime-video-india.php` (`prime`), `family-movies-on-sonyliv.php` (`sonyliv`), `free-family-movies-on-youtube.php` (`youtube`), `date-night-movies-for-couples.php`, `movies-to-watch-with-friends.php`, `movies-that-make-you-think.php`, `rom-coms-worth-rewatching.php`, `tv-series-without-a-bad-episode.php` (type `series`).
@@ -202,7 +227,7 @@
 
 - [ ] **Step 1: Write the failing test** `every list in resources/lists is valid`: the real repository's `all()` returns 12 lists without throwing; "top-10" slugs have exactly 10 entries; the lifetime list has 50; others have 10 to 20.
 - [ ] **Step 2: Run** `php artisan test --compact tests/Feature/LaunchListsTest.php`. Expected: FAIL (no files).
-- [ ] **Step 3: Write the lists** with `updated_on => '2026-12'`: our own selection, order, titles, intros and one-sentence `why` lines; nothing copied from the two X posts. Family lists hold only titles suitable for all ages. Platform lists hold titles believed to stream there in India; `lists:warm --platforms` on production is the real check.
+- [ ] **Step 3: Write the lists** with `updated_on => '2026-12'` and `suggest` rules that match each list's theme: our own selection, order, titles, intros and one-sentence `why` lines; nothing copied from the two X posts. Family lists hold only titles suitable for all ages. Platform lists hold titles believed to stream there in India; `lists:warm --platforms` on production is the real check.
 - [ ] **Step 4: Run** the test and `composer lint`, `composer test`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: twelve launch lists`.
 - [ ] **Step 6: Hand-off note for the owner** (in the final summary, not a file): after deploy, run `php artisan lists:warm --platforms` on production, fix any IDs or picks it names, and re-run until it exits 0.

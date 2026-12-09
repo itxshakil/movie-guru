@@ -71,6 +71,7 @@ Each file holds:
 - `title` (page heading and meta title), `intro` (2 to 3 sentences), `description` (meta description, under 160 characters).
 - `type`: `movie`, `series` or `mixed`.
 - `updated_on`: the month the picks were last revised (`YYYY-MM`).
+- `suggest`: rules for finding new candidates each month: `genres` (any of), `min_rating`, optional `language` (OMDb Language contains), optional `rated` (allowed OMDb ratings, for family lists). The list's `type` and `platform` also apply.
 - `platform` (optional): `netflix`, `prime`, `sonyliv`, `youtube` and so on, mapped to WatchMode source IDs in one place.
 - `entries`: ordered list of `imdb_id` and `why` (one sentence, our words).
 
@@ -110,6 +111,14 @@ Lists are revised monthly and keep the same URL, so each page keeps building sea
 A revision edits the list file and bumps `updated_on`; old versions live only in git history.
 The sitemap gives each list page a `lastmod` from `updated_on`.
 
+### Monthly suggestions (owner's decision: suggest, the owner decides)
+
+The monthly admin digest email gains a "New picks for your lists" section.
+For each list it shows up to 5 titles that match the list's `suggest` rules, are not on the list, rate above the list's lowest-rated pick, and were stored in `movie_details` during the digest period.
+Platform lists only suggest titles whose stored sources show them on that platform in India.
+Nothing is added automatically: the owner (or Claude) edits the list file and bumps `updated_on`.
+Suggestions come from our own database only; asking WatchMode for new releases is a possible later addition if the database proves too thin.
+
 ### Sitemap and navigation
 
 - `sitemap:generate` adds `/lists` and every publishable `/lists/{slug}`.
@@ -146,6 +155,7 @@ Pages never call WatchMode.
 - Feature: `lists:warm` stores missing titles synchronously, skips stored ones, stops at `--limit`, reports and fails on a bad ID (OMDb faked), and does not touch the crawler budget.
 - Unit or feature: every file in `resources/lists` passes validation.
 - Feature: a platform list is published when every pick streams on its platform, stays unpublished and names the pick when one does not, and keeps its last result when WatchMode is unreachable (WatchMode faked).
+- Feature: the monthly admin digest suggests matching new titles per list, skips titles already on the list or below its lowest pick, and respects platform availability.
 - Sitemap includes list URLs.
 
 ## Left to the builder
@@ -157,7 +167,8 @@ Pages never call WatchMode.
 
 - Platform availability: checked with WatchMode (owner's decision).
 - Monthly revisions update in place (owner's decision).
-- Caching: parsed list files cached until their contents change; page data cached for a day and cleared by every `lists:warm` run (Claude's call, after the owner asked about a monthly cache).
+- Caching: parsed list files cached until their contents change; page data cached for a month (owner's request) and cleared whenever `lists:warm` changes anything or a list file changes.
+- Monthly suggestions in the admin digest, never auto-added (owner's decision).
 - Warm-up quota and synchronous storage: Claude's call (see Making sure every title is stored).
 - Incomplete lists are never published: Claude's call.
 - Weekly platform re-check: Claude's call.
