@@ -31,3 +31,9 @@ Schedule::command('admin:digest weekly')
 
 Schedule::command('admin:digest monthly')
     ->monthlyOn(1, '08:00');
+
+Schedule::command('lists:warm')
+    ->dailyAt('03:00')->timezone('Asia/Kolkata');
+
+Schedule::command('lists:warm --platforms')
+    ->sundays()->at('03:30')->timezone('Asia/Kolkata');

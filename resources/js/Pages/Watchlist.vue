@@ -58,7 +58,7 @@ const closeReactionPrompt = ({hadFocus}) => {
 
 <template>
     <Head>
-        <title>{{ activeTab === 'watched' ? 'Watched and To watch' : 'To watch and Watched' }} - My Watchlist - Movie Guru</title>
+        <title>{{ activeTab === 'watched' ? 'Watched and To watch' : 'To watch and Watched' }} - My Watchlist</title>
         <meta content="Your watchlist in two tabs: To watch for movies you want to see, and Watched for movies you've seen, liked or disliked. Available offline." head-key="description" name="description"/>
     </Head>
 

@@ -18,6 +18,8 @@ use SplFileObject;
 
 final class AdminDigestService
 {
+    public function __construct(private readonly ListSuggestionService $listSuggestionService) {}
+
     public function generate(CarbonImmutable $start, CarbonImmutable $end, string $type): AdminDigestData
     {
         $newSignups = User::query()
@@ -46,6 +48,7 @@ final class AdminDigestService
             newMoviesCount: MovieDetail::query()->whereBetween('created_at', [$start, $end])->count(),
             errorLogCount: $this->countErrorLogLines($start, $end),
             topSearches: $type === 'monthly' ? $this->getTopSearches() : [],
+            listSuggestions: $type === 'monthly' ? $this->listSuggestionService->forPeriod($start, $end) : [],
         );
     }
 

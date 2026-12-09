@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Notifications\DatabaseApproachingMaxConnections;
 use App\Notifications\SlowQueryDetected;
 use App\Services\Core\AdminAlerter;
+use App\Services\CuratedListRepository;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +27,13 @@ final class AppServiceProvider extends ServiceProvider
      * Register any application services.
      */
     #[Override]
-    public function register(): void {}
+    public function register(): void
+    {
+        $this->app->bind(
+            CuratedListRepository::class,
+            static fn (): CuratedListRepository => new CuratedListRepository((string) config('lists.path')),
+        );
+    }
 
     /**
      * Bootstrap any application services.

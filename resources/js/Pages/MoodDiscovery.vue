@@ -25,7 +25,7 @@ defineProps({
 
 <template>
     <Head>
-        <title>Mood Discovery - Movie Guru</title>
+        <title>Mood Discovery</title>
         <meta content="Find movies that match your mood." head-key="description" name="description"/>
     </Head>
 

@@ -40,6 +40,21 @@ final readonly class PageMeta
         );
     }
 
+    public static function forList(CuratedList $list, string $canonical, ?string $poster): self
+    {
+        return new self($list->title . ' - MovieGuru', $list->description, $canonical, self::posterOrFallback($poster));
+    }
+
+    public static function forListIndex(string $canonical, ?string $poster): self
+    {
+        return new self(
+            title: 'Hand-picked movie and series lists - MovieGuru',
+            description: 'Ranked lists of films and series worth your time, from thrillers to family nights, each pick with a reason.',
+            canonical: $canonical,
+            image: self::posterOrFallback($poster),
+        );
+    }
+
     /**
      * @param array<string, mixed>|null $detail
      */
@@ -65,9 +80,12 @@ final readonly class PageMeta
      */
     private static function poster(?array $detail): string
     {
-        $poster = self::field($detail, 'Poster');
+        return self::posterOrFallback(self::field($detail, 'Poster'));
+    }
 
-        return $poster === '' ? url(self::FALLBACK_IMAGE) : $poster;
+    private static function posterOrFallback(?string $poster): string
+    {
+        return in_array($poster, [null, '', 'N/A'], true) ? url(self::FALLBACK_IMAGE) : $poster;
     }
 
     /**

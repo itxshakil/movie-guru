@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\StoreTitleFromOmdb;
 use App\Exceptions\BotFetchBudgetExhaustedException;
 use App\Models\MovieDetail;
-use Exception;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Looks up a title's details: from the database when we have it (refreshing it from OMDb in the
@@ -20,7 +19,7 @@ final readonly class MovieDetailService
 
     public function __construct(
         private OMDBApiService $omdbApiService,
-        private OmdbDetailMapper $omdbDetailMapper,
+        private StoreTitleFromOmdb $storeTitleFromOmdb,
         private BotFetchBudget $botFetchBudget,
     ) {}
 
@@ -99,13 +98,9 @@ final readonly class MovieDetailService
         $detail = $this->fetchFromOmdb($imdbId);
 
         defer(function () use ($detail, $imdbId, $ipAddress): void {
-            if (! $this->isValidDetail($detail, $imdbId)) {
-                return;
-            }
+            $movie = $this->storeTitleFromOmdb->store($imdbId, $detail);
 
-            $movie = $this->save($imdbId, $detail);
-
-            if ($ipAddress !== null) {
+            if ($movie !== null && $ipAddress !== null) {
                 $movie->incrementViews($ipAddress);
             }
         });
@@ -125,39 +120,6 @@ final readonly class MovieDetailService
 
     private function refreshFromOmdb(string $imdbId): void
     {
-        $detail = $this->fetchFromOmdb($imdbId);
-
-        if ($this->isValidDetail($detail, $imdbId)) {
-            $this->save($imdbId, $detail);
-        }
-    }
-
-    /**
-     * @param array<string, mixed>|null $detail
-     *
-     * @phpstan-assert-if-true array<string, mixed> $detail
-     */
-    private function isValidDetail(?array $detail, string $imdbId): bool
-    {
-        if (($detail['Title'] ?? null) !== null) {
-            return true;
-        }
-
-        $response = is_array($detail) && is_string($detail['Response'] ?? null) ? $detail['Response'] : 'none';
-        report(new Exception('Failed to fetch details for IMDB ID: ' . $imdbId . ' Response: ' . $response, 500));
-        Log::error('Failed to fetch details for IMDB ID: ' . $imdbId, ['response' => $detail]);
-
-        return false;
-    }
-
-    /**
-     * @param array<string, mixed> $detail
-     */
-    private function save(string $imdbId, array $detail): MovieDetail
-    {
-        return MovieDetail::query()->updateOrCreate(
-            ['imdb_id' => $imdbId],
-            [...$this->omdbDetailMapper->toAttributes($detail), 'omdb_last_fetched_at' => now()],
-        );
+        $this->storeTitleFromOmdb->store($imdbId, $this->fetchFromOmdb($imdbId));
     }
 }
