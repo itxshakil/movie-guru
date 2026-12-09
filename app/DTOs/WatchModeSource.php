@@ -32,13 +32,13 @@ final readonly class WatchModeSource
             name: (string) $data['name'],
             type: WatchModeSourceType::from((string) $data['type']),
             region: (string) $data['region'],
-            iosUrl: isset($data['ios_url']) ? (string) $data['ios_url'] : null,
-            androidUrl: isset($data['android_url']) ? (string) $data['android_url'] : null,
-            webUrl: isset($data['web_url']) ? (string) $data['web_url'] : null,
-            format: isset($data['format']) ? (string) $data['format'] : null,
-            price: isset($data['price']) ? (float) $data['price'] : null,
-            seasons: isset($data['seasons']) ? (int) $data['seasons'] : null,
-            episodes: isset($data['episodes']) ? (int) $data['episodes'] : null,
+            iosUrl: ($data['ios_url'] ?? null) !== null ? (string) $data['ios_url'] : null,
+            androidUrl: ($data['android_url'] ?? null) !== null ? (string) $data['android_url'] : null,
+            webUrl: ($data['web_url'] ?? null) !== null ? (string) $data['web_url'] : null,
+            format: ($data['format'] ?? null) !== null ? (string) $data['format'] : null,
+            price: ($data['price'] ?? null) !== null ? (float) $data['price'] : null,
+            seasons: ($data['seasons'] ?? null) !== null ? (int) $data['seasons'] : null,
+            episodes: ($data['episodes'] ?? null) !== null ? (int) $data['episodes'] : null,
         );
     }
 }

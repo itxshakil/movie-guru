@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Advisories are published between pushes; a daily audit surfaces them on the day instead of on the next unrelated push.
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -12,10 +16,11 @@ concurrency:
 jobs:
   test:
     name: Lint and test
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -23,7 +28,7 @@ jobs:
           extensions: mbstring, pdo_sqlite, intl, gd, zip
           coverage: none
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
@@ -51,7 +56,25 @@ jobs:
       - name: JS tests
         run: npm run test:js
 
-      - name: Security audit
-        run: |
-          composer audit --abandoned=ignore
-          npm audit --audit-level=high
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      # Both audits read the lock files only, so nothing needs installing.
+      - name: Composer audit
+        run: composer audit --locked --abandoned=ignore
+
+      - name: npm audit
+        run: npm audit --audit-level=high

@@ -139,7 +139,7 @@ final readonly class MovieDetailService
      */
     private function isValidDetail(?array $detail, string $imdbId): bool
     {
-        if ($detail !== null && isset($detail['Title'])) {
+        if (($detail['Title'] ?? null) !== null) {
             return true;
         }
 

@@ -69,7 +69,7 @@ final class UpdateLibraryItem
 
         if ($status === LibraryStatus::Watched) {
             $item->watched_at = $wasWatched ? $item->watched_at : now();
-            $item->reaction = isset($attributes['reaction']) ? LibraryReaction::from($attributes['reaction']) : null;
+            $item->reaction = ($attributes['reaction'] ?? null) !== null ? LibraryReaction::from($attributes['reaction']) : null;
         } else {
             $item->watched_at = null;
             $item->reaction = null;
