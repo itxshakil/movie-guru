@@ -17,6 +17,7 @@ final readonly class RecordTitleView
 {
     public function __construct(
         private WatchModeService $watchModeService,
+        private RefreshStreamingSources $refreshStreamingSources,
     ) {}
 
     public function handle(string $imdbId, ?string $ipAddress, ?string $userAgent, ?MovieDetail $movie): void
@@ -36,7 +37,7 @@ final readonly class RecordTitleView
             }
 
             if ($shouldRefreshSources) {
-                $this->refreshSources($imdbId);
+                $this->refreshStreamingSources->handle($imdbId);
             }
         });
     }
@@ -51,19 +52,5 @@ final readonly class RecordTitleView
         return ($movie->sources ?? []) === []
             || $movie->source_last_fetched_at === null
             || $movie->source_last_fetched_at->lt(now()->subMonth());
-    }
-
-    private function refreshSources(string $imdbId): void
-    {
-        $sources = $this->watchModeService->getTitleSources($imdbId, ['IN']);
-
-        if ($sources->isEmpty()) {
-            return;
-        }
-
-        MovieDetail::query()->where('imdb_id', $imdbId)->first()?->update([
-            'sources' => $sources,
-            'source_last_fetched_at' => now(),
-        ]);
     }
 }
