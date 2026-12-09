@@ -152,7 +152,7 @@ const addMovieNightToCalendar = async () => {
 
 <template>
     <Head>
-        <title>Movie Match - Movie Guru</title>
+        <title>Movie Match</title>
         <meta content="Find movies you and a friend both want to watch." head-key="description" name="description"/>
     </Head>
 
