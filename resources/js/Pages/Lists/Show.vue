@@ -46,10 +46,10 @@ defineProps({
                     class="group flex items-start gap-3 rounded-2xl bg-white p-3 sm:gap-4 shadow-sm ring-1 ring-gray-900/5 transition duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 dark:ring-white/10"
                     prefetch="click"
                 >
-                    <span class="w-6 shrink-0 pt-1 text-center text-xl font-black sm:w-8 sm:text-2xl tabular-nums text-gray-300 group-hover:text-primary-500 dark:text-gray-700">
+                    <span aria-hidden="true" class="w-6 shrink-0 pt-1 text-center text-xl font-black tabular-nums text-gray-500 group-hover:text-primary-600 sm:w-8 sm:text-2xl dark:text-gray-400 dark:group-hover:text-primary-400">
                         {{ title.rank }}
                     </span>
-                    <img :alt="title.title + ' poster'" :src="title.poster" class="aspect-2/3 w-16 shrink-0 rounded-lg bg-gray-100 object-cover sm:w-18 dark:bg-gray-800"
+                    <img alt="" :src="title.poster" class="aspect-2/3 w-16 shrink-0 rounded-lg bg-gray-100 object-cover sm:w-18 dark:bg-gray-800"
                          decoding="async" height="108" loading="lazy" width="72"/>
                     <div class="min-w-0 py-1">
                         <h2 class="font-semibold text-gray-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
