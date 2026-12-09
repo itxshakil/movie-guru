@@ -8,13 +8,11 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    if ($this->originalSitemap === null) {
-        @unlink($this->sitemapPath);
-
-        return;
+    if ($this->originalSitemap !== null) {
+        file_put_contents($this->sitemapPath, $this->originalSitemap);
+    } elseif (is_file($this->sitemapPath)) {
+        unlink($this->sitemapPath);
     }
-
-    file_put_contents($this->sitemapPath, $this->originalSitemap);
 });
 
 test('the sitemap lists published curated lists only', function (): void {
