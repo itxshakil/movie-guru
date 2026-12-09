@@ -6,6 +6,8 @@ namespace App\Console\Commands;
 
 use App\DTOs\CuratedList;
 use App\Models\MovieDetail;
+use App\Notifications\CuratedListsNeedAttention;
+use App\Services\Core\AdminAlerter;
 use App\Services\CuratedListRepository;
 use App\Services\CuratedListService;
 use App\Services\CuratedListWarmer;
@@ -19,16 +21,20 @@ final class WarmCuratedLists extends Command
         {--limit=300 : Most titles to fetch from OMDb in one run}
         {--platforms : Also refresh streaming sources for titles on platform lists}';
 
+    /** @var list<string> Problems printed this run, emailed to the owner when a list stays hidden. */
+    private array $problems = [];
+
     public function handle(
         CuratedListRepository $curatedListRepository,
         CuratedListService $curatedListService,
         CuratedListWarmer $curatedListWarmer,
+        AdminAlerter $adminAlerter,
     ): int {
         $lists = $curatedListRepository->all();
         $stored = $curatedListWarmer->storeMissingTitles($lists, max(0, (int) $this->option('limit')));
 
         foreach ($stored['failed'] as $failure) {
-            $this->error(sprintf('Could not store %s for list %s', $failure['imdbId'], $failure['slug']));
+            $this->problem(sprintf('Could not store %s for list %s', $failure['imdbId'], $failure['slug']));
         }
 
         if ($stored['isStopped']) {
@@ -40,14 +46,26 @@ final class WarmCuratedLists extends Command
             : ['refreshed' => 0, 'failed' => []];
 
         foreach ($refreshed['failed'] as $imdbId) {
-            $this->error('Could not refresh streaming sources for ' . $imdbId);
+            $this->problem('Could not refresh streaming sources for ' . $imdbId);
         }
 
         if ($stored['stored'] + $refreshed['refreshed'] > 0) {
             $curatedListService->forgetPublished();
         }
 
-        return $this->reportUnpublished($lists, $curatedListService) ? self::FAILURE : self::SUCCESS;
+        if (! $this->reportUnpublished($lists, $curatedListService)) {
+            return self::SUCCESS;
+        }
+
+        $adminAlerter->send('curated-lists', new CuratedListsNeedAttention($this->problems));
+
+        return self::FAILURE;
+    }
+
+    private function problem(string $message): void
+    {
+        $this->error($message);
+        $this->problems[] = $message;
     }
 
     /**
@@ -62,7 +80,7 @@ final class WarmCuratedLists extends Command
         foreach ($unpublished as $list) {
             $unavailable = $curatedListService->unavailable($list);
             $this->reportUnavailable($list, $unavailable);
-            $this->error(sprintf(
+            $this->problem(sprintf(
                 '%s is not published: %d missing, %d not on its platform.',
                 $list->slug,
                 count($curatedListService->missing($list)),
@@ -81,7 +99,7 @@ final class WarmCuratedLists extends Command
         $titles = MovieDetail::query()->whereIn('imdb_id', $imdbIds)->pluck('title', 'imdb_id');
 
         foreach ($imdbIds as $imdbId) {
-            $this->line(sprintf(
+            $this->problem(sprintf(
                 '%s is not on %s in India (list %s)',
                 $titles->get($imdbId, $imdbId),
                 $list->platform?->label(),

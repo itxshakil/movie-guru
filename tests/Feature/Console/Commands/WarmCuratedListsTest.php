@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Models\MovieDetail;
+use App\Notifications\CuratedListsNeedAttention;
 use App\Services\CuratedListService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Fakes OMDb so every ID resolves to a valid title, except the given IDs, which OMDb does not know, and the
@@ -65,6 +67,8 @@ function fakeWatchModeServices(array $servicesByImdbId): void
 beforeEach(function (): void {
     Http::preventStrayRequests();
     Exceptions::fake();
+    Notification::fake();
+    config()->set('mail.admin.address', 'admin@example.com');
 });
 
 test('it stores every missing title and exits successfully', function (): void {
@@ -172,4 +176,45 @@ test('it is scheduled daily for titles and weekly for platforms', function (): v
     $this->artisan('schedule:list')
         ->expectsOutputToContain('lists:warm')
         ->expectsOutputToContain('lists:warm --platforms');
+});
+
+test('it emails the admin what keeps a list hidden', function (): void {
+    $this->withoutDefer();
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
+        'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
+        'title' => 'Film ' . ($sequence->index + 1),
+    ])->create();
+    $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
+    fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
+
+    $this->artisan('lists:warm', ['--platforms' => true])->assertFailed();
+
+    Notification::assertSentOnDemand(
+        CuratedListsNeedAttention::class,
+        fn (CuratedListsNeedAttention $notification): bool => in_array('Film 4 is not on Netflix in India (list family-on-netflix)', $notification->problems, true),
+    );
+});
+
+test('it sends no email when every list is published', function (): void {
+    $this->withoutDefer();
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles();
+
+    $this->artisan('lists:warm')->assertSuccessful();
+
+    Notification::assertNothingSent();
+});
+
+test('a pick that leaves its platform hides a published list straight away', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    MovieDetail::factory()->count(8)->streamingOn('Netflix')
+        ->sequence(fn ($sequence): array => ['imdb_id' => sprintf('tt%07d', $sequence->index + 1)])->create();
+    expect(resolve(CuratedListService::class)->published('family-on-netflix'))->not->toBeNull();
+    $services = array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), 'Netflix');
+    fakeWatchModeServices([...$services, 'tt0000004' => 'Prime Video']);
+
+    $this->artisan('lists:warm', ['--platforms' => true])->assertFailed();
+
+    expect(resolve(CuratedListService::class)->published('family-on-netflix'))->toBeNull();
 });
