@@ -27,7 +27,18 @@ test('the index shows only published lists', function (): void {
             ->has('lists', 1)
             ->where('lists.0.slug', 'top-thrillers')
             ->where('lists.0.title', 'Top Thrillers')
-            ->has('lists.0.posters', 4));
+            ->has('lists.0.posters', 4)
+            ->where('lists.0.imdbIds', array_map(static fn (int $number): string => sprintf('tt%07d', $number), range(1, 8))));
+});
+
+test('the homepage offers the published lists', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    storeListTitles();
+
+    $this->get(route('home'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->has('curatedLists', 1)
+            ->where('curatedLists.0.slug', 'top-thrillers'));
 });
 
 test('a list page shows its titles in order with rank, why and rating', function (): void {

@@ -3,6 +3,7 @@ import {Head, useForm} from '@inertiajs/vue3';
 import NewsletterForm from '@/Components/NewsletterForm.vue';
 import OurFeatures from '@/Components/OurFeatures.vue';
 import HiddenGem from '@/Components/HiddenGem.vue';
+import ListRail from '@/Components/ListRail.vue';
 import VoiceSearchButton from '@/Components/VoiceSearchButton.vue';
 import BaseLayout from '@/Layouts/BaseLayout.vue';
 import UiButton from '@/Components/Ui/UiButton.vue';
@@ -24,6 +25,7 @@ const props = defineProps({
   topRatedMovies: Array,
   recommendedMovies: Array,
     mostWatchedMovies: Array,
+    curatedLists: {type: Array, default: () => []},
 });
 
 const selectedIMDBId = ref(null);
@@ -88,7 +90,7 @@ const ogImage = "https://movieguru.shakiltech.com/icons/ios/64.png";
 
     <link rel="canonical" :href="pageUrl" head-key="canonical" />
   </Head>
-    <section class="px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+    <section class="px-4 pt-10 pb-10 sm:px-6 sm:pt-20 sm:pb-14 lg:px-8">
         <div class="mx-auto flex max-w-3xl flex-col items-center text-center">
             <h1 class="text-4xl font-extrabold tracking-tight text-balance text-gray-900 sm:text-6xl dark:text-white">
                 Discover. Explore. Enjoy.
@@ -145,6 +147,7 @@ const ogImage = "https://movieguru.shakiltech.com/icons/ios/64.png";
             </div>
         </div>
     </section>
+    <ListRail v-if="curatedLists.length" :lists="curatedLists"/>
     <HiddenGem/>
     <OurFeatures/>
 
