@@ -5,13 +5,13 @@ import {showToast} from './toast.js';
  * Shares a title through the native share sheet, or copies its link where there is none,
  * and says which happened through the toast.
  *
- * @param {{title: string, url: string}} item
+ * @param {{title: string, url: string, text?: string}} item
  * @param {{nav?: Navigator, notify?: (message: string, level: string) => void}} [deps] seams for tests
  * @returns {Promise<'shared'|'copied'|'cancelled'|'failed'>}
  */
-export async function shareTitle({title, url}, {nav = navigator, notify = showToast} = {}) {
+export async function shareTitle({title, url, text = `Check out ${title} on Movie Guru!`}, {nav = navigator, notify = showToast} = {}) {
     try {
-        const outcome = await shareOrCopyLink({url, title, text: `Check out ${title} on Movie Guru!`}, nav);
+        const outcome = await shareOrCopyLink({url, title, text}, nav);
         if (outcome === 'copied') {
             notify('Link copied', 'success');
         }

@@ -11,10 +11,11 @@ use App\Services\Core\AdminAlerter;
 use App\Services\CuratedListRepository;
 use App\Services\CuratedListService;
 use App\Services\CuratedListWarmer;
+use App\Services\ListShareImageService;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-#[AsCommand(name: 'lists:warm', description: 'Store the titles of every curated list and check platform lists.')]
+#[AsCommand(name: 'lists:warm', description: 'Store the titles of every curated list, check platform lists and draw share images.')]
 final class WarmCuratedLists extends Command
 {
     protected $signature = 'lists:warm
@@ -29,6 +30,7 @@ final class WarmCuratedLists extends Command
         CuratedListService $curatedListService,
         CuratedListWarmer $curatedListWarmer,
         AdminAlerter $adminAlerter,
+        ListShareImageService $listShareImageService,
     ): int {
         $lists = $curatedListRepository->all();
         $stored = $curatedListWarmer->storeMissingTitles($lists, max(0, (int) $this->option('limit')));
@@ -59,6 +61,8 @@ final class WarmCuratedLists extends Command
         if ($stored['stored'] + $refreshed['refreshed'] > 0) {
             $curatedListService->forgetPublished();
         }
+
+        $listShareImageService->generate($curatedListService->publishedLists());
 
         if (! $this->reportUnpublished($lists, $curatedListService)) {
             return self::SUCCESS;

@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Fakes OMDb so every ID resolves to a valid title, except the given IDs, which OMDb does not know, and the
@@ -66,6 +67,7 @@ function fakeWatchModeServices(array $servicesByImdbId): void
 
 beforeEach(function (): void {
     Http::preventStrayRequests();
+    Storage::fake('public');
     Exceptions::fake();
     Notification::fake();
     config()->set('mail.admin.address', 'admin@example.com');
@@ -79,6 +81,19 @@ test('it stores every missing title and exits successfully', function (): void {
 
     expect(MovieDetail::query()->count())->toBe(8)
         ->and(resolve(CuratedListService::class)->published('top-thrillers'))->not->toBeNull();
+});
+
+test('it draws share images for the published lists', function (): void {
+    useCuratedLists(['top-thrillers' => curatedListData()]);
+    fakeOmdbTitles();
+    $image = imagecreatetruecolor(20, 30);
+    ob_start();
+    imagejpeg($image);
+    Http::fake(['example.com/*' => Http::response((string) ob_get_clean())]);
+
+    $this->artisan('lists:warm')->assertSuccessful();
+
+    expect(Storage::disk('public')->files('share/lists/top-thrillers'))->toHaveCount(1);
 });
 
 test('it skips titles already stored', function (): void {

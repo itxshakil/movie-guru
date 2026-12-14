@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\PublishedListResource;
 use App\Models\MovieDetail;
 use App\Models\ShowPageAnalytics;
+use App\Services\CuratedListService;
 use App\Services\MovieCollectionService;
 use App\Services\TrendingMovieService;
 use App\Services\TrendingQueryService;
@@ -19,6 +21,7 @@ final class HomeController extends Controller
         TrendingQueryService $trendingQueryService,
         TrendingMovieService $trendingMovieService,
         MovieCollectionService $movieCollectionService,
+        CuratedListService $curatedListService,
     ): Response {
         $trendingSearchQueries = $trendingQueryService->fetch();
         $popularMovies = Cache::remember(
@@ -51,6 +54,7 @@ final class HomeController extends Controller
             'Welcome',
             [
                 'trendingSearchQueries' => $trendingSearchQueries,
+                'curatedLists' => PublishedListResource::collection($curatedListService->publishedLists())->resolve(),
                 'popularMovies' => $popularMovies,
                 'trendingMovies' => $trendingMovies,
                 'hiddenGemsMovies' => $hiddenGemsMovies,

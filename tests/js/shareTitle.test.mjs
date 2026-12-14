@@ -73,3 +73,11 @@ test('a share sheet that fails for another reason falls back to copying the link
     assert.deepEqual(copied, [movie.url]);
     assert.deepEqual(notices, ['Link copied']);
 });
+
+test('a custom message replaces the default share text', async () => {
+    const shared = [];
+
+    await shareTitle({...movie, text: 'I\'ve seen 3 of 10.'}, {nav: {share: async (data) => shared.push(data)}, notify: () => {}});
+
+    assert.equal(shared[0].text, 'I\'ve seen 3 of 10.');
+});
