@@ -40,7 +40,6 @@ return RectorConfig::configure()
         SetList::TYPE_DECLARATION_DOCBLOCKS,
 
         SetList::RECTOR_PRESET,
-        SetList::GMAGICK_TO_IMAGICK,
     ])
     ->withConfiguredRule(RemoveDumpDataDeadCodeRector::class, [
         'dd',
