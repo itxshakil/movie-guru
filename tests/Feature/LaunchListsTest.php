@@ -10,7 +10,7 @@ test('every list in resources/lists is valid and sized for its title', function 
 
     $lists = resolve(CuratedListRepository::class)->all();
 
-    expect($lists)->toHaveCount(12)
+    expect($lists)->toHaveCount(22)
         ->and($lists['films-to-see-in-your-lifetime']->entries)->toHaveCount(50);
 
     foreach ($lists as $slug => $list) {
