@@ -20,7 +20,7 @@ final readonly class CuratedListService
     private const string VERSION_KEY = 'curated-lists:published-version';
 
     /** Bump when PublishedList, CuratedList or what they hold change shape, so old cached objects are ignored. */
-    private const int SCHEMA = 1;
+    private const int SCHEMA = 2;
 
     private const array COLUMNS = [
         'imdb_id', 'title', 'year', 'poster', 'type', 'imdb_rating', 'genre', 'sources', 'source_last_fetched_at',
@@ -68,7 +68,8 @@ final readonly class CuratedListService
     }
 
     /**
-     * The IMDb IDs of stored titles that do not stream on the list's platform; empty for lists without one.
+     * The IMDb IDs of stored titles confirmed not to stream on the list's platform; empty for lists without one.
+     * A title WatchMode has never answered for counts as available.
      *
      * @return list<string>
      */
@@ -96,7 +97,8 @@ final readonly class CuratedListService
         }
 
         return $titles
-            ->reject(static fn (MovieDetail $movie): bool => $platform->isAvailableIn(is_array($movie->sources) ? $movie->sources : []))
+            ->reject(static fn (MovieDetail $movie): bool => $movie->source_last_fetched_at === null
+                || $platform->isAvailableIn(is_array($movie->sources) ? $movie->sources : []))
             ->keys()
             ->values()
             ->all();
@@ -116,7 +118,9 @@ final readonly class CuratedListService
             $ranked[] = ['rank' => $index + 1, 'why' => $entry->why, 'movie' => $titles->get($entry->imdbId)];
         }
 
-        $checkedOn = $list->platform !== null ? $titles->min('source_last_fetched_at') : null;
+        // A date is shown only when every pick was confirmed.
+        $isFullyChecked = $list->platform !== null && ! $titles->contains('source_last_fetched_at', null);
+        $checkedOn = $isFullyChecked ? $titles->min('source_last_fetched_at') : null;
 
         return new PublishedList($list, $ranked, $checkedOn !== null ? CarbonImmutable::parse($checkedOn) : null);
     }

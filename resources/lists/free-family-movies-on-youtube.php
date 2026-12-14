@@ -5,9 +5,8 @@ declare(strict_types=1);
 return [
     'title' => 'Free family movies on YouTube',
     'intro' => 'Classic Hindi family films you can watch free and legally on YouTube in India.',
-    'description' => 'The best free family movies on YouTube, ranked: Hindi classics streaming free and legally in India, checked against what is available.',
+    'description' => 'The best free family movies on YouTube, ranked: Hindi classics to stream free and legally in India, with why each is worth it.',
     'type' => 'movie',
-    'platform' => 'youtube',
     'updated_on' => '2026-12',
     'suggest' => ['genres' => ['Family', 'Comedy', 'Romance'], 'min_rating' => 7.0, 'language' => 'Hindi'],
     'entries' => [

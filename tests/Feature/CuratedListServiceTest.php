@@ -54,9 +54,20 @@ test('it publishes a platform list only when every title streams there in india'
     expect($service->published('family-on-netflix')->checkedOn->toDateString())->toBe('2026-11-20');
 });
 
+test('it counts a pick that was never confirmed as available but shows no check date', function (): void {
+    useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
+    storeListTitles(['source_last_fetched_at' => '2026-12-01 10:00:00'], static fn ($factory) => $factory->streamingOn('Netflix'));
+    MovieDetail::query()->where('imdb_id', 'tt0000002')->update(['source_last_fetched_at' => null, 'sources' => null]);
+
+    $published = resolve(CuratedListService::class)->published('family-on-netflix');
+
+    expect($published)->not->toBeNull()
+        ->and($published->checkedOn)->toBeNull();
+});
+
 test('it treats legacy string sources as not available', function (): void {
     useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
-    storeListTitles(['sources' => ['Netflix']]);
+    storeListTitles(['sources' => ['Netflix'], 'source_last_fetched_at' => now()]);
 
     expect(resolve(CuratedListService::class)->published('family-on-netflix'))->toBeNull();
 });

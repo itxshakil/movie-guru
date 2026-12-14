@@ -239,7 +239,7 @@ test('a pick that leaves its platform hides a published list straight away', fun
     expect(resolve(CuratedListService::class)->published('family-on-netflix'))->toBeNull();
 });
 
-test('it says picks were not checked when watchmode returns nothing for them', function (): void {
+test('it publishes picks watchmode has never answered for', function (): void {
     useCuratedLists(['family-on-netflix' => curatedListData(['platform' => 'netflix'])]);
     MovieDetail::factory()->count(8)->sequence(fn ($sequence): array => [
         'imdb_id' => sprintf('tt%07d', $sequence->index + 1),
@@ -250,10 +250,11 @@ test('it says picks were not checked when watchmode returns nothing for them', f
     fakeWatchModeServices(array_fill_keys(array_map(static fn (int $n): string => sprintf('tt%07d', $n), range(1, 8)), null));
 
     $this->artisan('lists:warm', ['--platforms' => true])
-        ->expectsOutputToContain('Film 4 has not been checked on Netflix yet (list family-on-netflix)')
         ->expectsOutputToContain('WatchMode returned nothing for 8 titles')
         ->doesntExpectOutputToContain('is not on Netflix')
-        ->assertFailed();
+        ->assertSuccessful();
+
+    expect(resolve(CuratedListService::class)->published('family-on-netflix'))->not->toBeNull();
 });
 
 test('it skips picks whose streaming sources were checked in the last six days', function (): void {

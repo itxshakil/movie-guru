@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * @property-read Carbon $source_last_fetched_at
+ * @property-read Carbon|null $source_last_fetched_at
  * @property-read Carbon|null $omdb_last_fetched_at
  * @property-read string $poster
  */

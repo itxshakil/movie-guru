@@ -92,7 +92,7 @@ final class WarmCuratedLists extends Command
             $unavailable = $curatedListService->unavailable($list);
             $this->reportUnavailable($list, $unavailable);
             $this->problem(sprintf(
-                '%s is not published: %d missing, %d not confirmed on its platform.',
+                '%s is not published: %d missing, %d not on its platform.',
                 $list->slug,
                 count($curatedListService->missing($list)),
                 count($unavailable),
@@ -107,15 +107,15 @@ final class WarmCuratedLists extends Command
      */
     private function reportUnavailable(CuratedList $list, array $imdbIds): void
     {
-        $titles = MovieDetail::query()->whereIn('imdb_id', $imdbIds)->get(['imdb_id', 'title', 'source_last_fetched_at'])->keyBy('imdb_id');
+        $titles = MovieDetail::query()->whereIn('imdb_id', $imdbIds)->pluck('title', 'imdb_id');
 
         foreach ($imdbIds as $imdbId) {
-            $movie = $titles->get($imdbId);
-            $format = $movie?->source_last_fetched_at === null
-                ? '%s has not been checked on %s yet (list %s)'
-                : '%s is not on %s in India (list %s)';
-
-            $this->problem(sprintf($format, $movie->title ?? $imdbId, $list->platform?->label(), $list->slug));
+            $this->problem(sprintf(
+                '%s is not on %s in India (list %s)',
+                $titles->get($imdbId, $imdbId),
+                $list->platform?->label(),
+                $list->slug,
+            ));
         }
     }
 }
