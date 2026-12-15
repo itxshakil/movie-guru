@@ -83,3 +83,24 @@ test('a list page and the index use their share images', function (): void {
     $this->get(route('lists.index'))
         ->assertSee('<meta property="og:image" content="' . $service->urlForIndex([$list]) . '"', escape: false);
 });
+
+test('link previews get the share image size', function (): void {
+    fakePosters();
+    resolve(ListShareImageService::class)->generate([publishedTestList()]);
+
+    $response = $this->get(route('lists.show', 'top-thrillers'));
+
+    $response->assertOk()
+        ->assertSee('<meta property="og:image:width" content="1200"', escape: false)
+        ->assertSee('<meta property="og:image:height" content="630"', escape: false);
+});
+
+test('link previews get no image size when the page falls back to a poster', function (): void {
+    publishedTestList();
+
+    $response = $this->get(route('lists.show', 'top-thrillers'));
+
+    $response->assertOk()
+        ->assertSee('<meta property="og:image" content="https://posters.example/a.jpg"', escape: false)
+        ->assertDontSee('og:image:width', escape: false);
+});

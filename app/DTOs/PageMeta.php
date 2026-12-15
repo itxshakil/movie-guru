@@ -6,7 +6,7 @@ namespace App\DTOs;
 
 /**
  * Head tags rendered on the server, so crawlers and link previews (WhatsApp, X, Facebook) see them without running JS.
- * Show.vue receives the same values as a prop, so the two never drift apart.
+ * Pages receive the same values as a prop, so the two never drift apart.
  */
 final readonly class PageMeta
 {
@@ -21,6 +21,8 @@ final readonly class PageMeta
         public string $description,
         public string $canonical,
         public string $image,
+        public ?int $imageWidth = null,
+        public ?int $imageHeight = null,
     ) {}
 
     /**
@@ -40,19 +42,38 @@ final readonly class PageMeta
         );
     }
 
-    public static function forList(CuratedList $list, string $canonical, ?string $poster): self
+    /**
+     * @param string|null $shareImage The drawn link-preview image, or null until there is one; the poster stands in.
+     */
+    public static function forList(CuratedList $list, string $canonical, ?string $shareImage, ?string $poster): self
     {
-        return new self($list->title . ' - MovieGuru', $list->description, $canonical, self::posterOrFallback($poster));
+        return self::withShareImage($list->title . ' - MovieGuru', $list->description, $canonical, $shareImage, $poster);
     }
 
-    public static function forListIndex(string $canonical, ?string $poster): self
+    public static function forListIndex(string $canonical, ?string $shareImage, ?string $poster): self
     {
-        return new self(
+        return self::withShareImage(
             title: 'Hand-picked movie and series lists - MovieGuru',
             description: 'Ranked lists of films and series worth your time, from thrillers to family nights, each pick with a reason.',
             canonical: $canonical,
-            image: self::posterOrFallback($poster),
+            shareImage: $shareImage,
+            poster: $poster,
         );
+    }
+
+    /** The image size is only known for a drawn share image. */
+    private static function withShareImage(
+        string $title,
+        string $description,
+        string $canonical,
+        ?string $shareImage,
+        ?string $poster,
+    ): self {
+        if ($shareImage === null) {
+            return new self($title, $description, $canonical, self::posterOrFallback($poster));
+        }
+
+        return new self($title, $description, $canonical, $shareImage, ShareImage::WIDTH, ShareImage::HEIGHT);
     }
 
     /**

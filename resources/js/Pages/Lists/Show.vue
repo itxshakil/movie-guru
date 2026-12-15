@@ -1,6 +1,7 @@
 <script setup>
 import {computed} from 'vue';
-import {Head, Link} from '@inertiajs/vue3';
+import {Link} from '@inertiajs/vue3';
+import PageMetaHead from '@/Components/PageMetaHead.vue';
 import ProgressBar from '@/Components/ProgressBar.vue';
 import UiButton from '@/Components/Ui/UiButton.vue';
 import WatchedButton from '@/Components/WatchedButton.vue';
@@ -39,15 +40,7 @@ const shareScore = () => shareTitle({
 </script>
 
 <template>
-    <Head>
-        <title>{{ list.title }}</title>
-        <meta :content="meta.description" head-key="description" name="description"/>
-        <meta property="og:url" :content="meta.canonical" head-key="og:url">
-        <meta property="og:title" :content="meta.title" head-key="og:title">
-        <meta property="og:description" :content="meta.description" head-key="og:description">
-        <meta property="og:image" :content="meta.image" head-key="og:image">
-        <link rel="canonical" :href="meta.canonical" head-key="canonical"/>
-    </Head>
+    <PageMetaHead :meta="meta" :title="list.title"/>
 
     <div class="mx-auto max-w-3xl px-4 py-10 sm:py-14">
         <Link :href="route('lists.index')" class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400">

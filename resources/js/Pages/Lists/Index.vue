@@ -1,7 +1,7 @@
 <script setup>
 import {computed} from 'vue';
-import {Head} from '@inertiajs/vue3';
 import ListCard from '@/Components/ListCard.vue';
+import PageMetaHead from '@/Components/PageMetaHead.vue';
 import {listProgress, orderByProgress} from '@/Composables/listProgress.js';
 import {useWatchedIds} from '@/Composables/useWatchedIds.js';
 import BaseLayout from '@/Layouts/BaseLayout.vue';
@@ -21,15 +21,7 @@ const overall = computed(() => listProgress([...new Set(props.lists.flatMap((lis
 </script>
 
 <template>
-    <Head>
-        <title>Hand-picked movie and series lists</title>
-        <meta :content="meta.description" head-key="description" name="description"/>
-        <meta property="og:url" :content="meta.canonical" head-key="og:url">
-        <meta property="og:title" :content="meta.title" head-key="og:title">
-        <meta property="og:description" :content="meta.description" head-key="og:description">
-        <meta property="og:image" :content="meta.image" head-key="og:image">
-        <link rel="canonical" :href="meta.canonical" head-key="canonical"/>
-    </Head>
+    <PageMetaHead :meta="meta" title="Hand-picked movie and series lists"/>
 
     <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <header class="mb-10 text-center">

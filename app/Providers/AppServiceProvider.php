@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Override;
@@ -43,6 +44,9 @@ final class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict();
 
         if ($this->app->isProduction()) {
+            // The host also serves the site under /public; without this, pages opened there call that their canonical URL.
+            URL::useOrigin((string) config('app.url'));
+
             Model::handleLazyLoadingViolationUsing(static function ($model, string $relation): void {
                 logger()->warning('Attempted to lazy load ' . $model::class . '::' . $relation);
             });

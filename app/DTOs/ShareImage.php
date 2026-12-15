@@ -10,6 +10,10 @@ namespace App\DTOs;
  */
 final readonly class ShareImage
 {
+    public const int WIDTH = 1200;
+
+    public const int HEIGHT = 630;
+
     /** Bump when the drawing changes, so every image is made again. */
     private const int DESIGN = 1;
 

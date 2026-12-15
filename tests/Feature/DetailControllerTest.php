@@ -144,7 +144,7 @@ test('a title page serves its own title, description, canonical and poster to cr
 
     $response = $this->get('/i/tt0111161')
         ->assertSuccessful()
-        ->assertInertia(fn ($page) => $page->where('meta.canonical', url('/movie/tt0111161'))->has('meta', 4));
+        ->assertInertia(fn ($page) => $page->where('meta.canonical', url('/movie/tt0111161'))->has('meta', 6));
 
     expect($response->getContent())
         ->toContain('<title inertia>Watch The Shawshank Redemption (1994) Online: Cast, Plot &amp; Info</title>')

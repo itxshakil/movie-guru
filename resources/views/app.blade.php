@@ -12,39 +12,32 @@
     @isset($meta)
         <meta name="description" content="{{ $meta->description }}" inertia="description">
         <link rel="canonical" href="{{ $meta->canonical }}" inertia="canonical">
+        <meta property="og:type" content="website" inertia="og:type">
         <meta property="og:url" content="{{ $meta->canonical }}" inertia="og:url">
         <meta property="og:title" content="{{ $meta->title }}" inertia="og:title">
         <meta property="og:description" content="{{ $meta->description }}" inertia="og:description">
         <meta property="og:image" content="{{ $meta->image }}" inertia="og:image">
+        @if($meta->imageWidth !== null && $meta->imageHeight !== null)
+            <meta property="og:image:width" content="{{ $meta->imageWidth }}" inertia="og:image:width">
+            <meta property="og:image:height" content="{{ $meta->imageHeight }}" inertia="og:image:height">
+        @endif
+        <meta property="og:image:alt" content="{{ $meta->title }}" inertia="og:image:alt">
         <meta name="twitter:card" content="summary_large_image" inertia="twitter:card">
         <meta name="twitter:title" content="{{ $meta->title }}" inertia="twitter:title">
         <meta name="twitter:description" content="{{ $meta->description }}" inertia="twitter:description">
         <meta name="twitter:image" content="{{ $meta->image }}" inertia="twitter:image">
     @endisset
 
-    <!-- <meta name="description" content="{{ $metadescription ?? "Your go-to source for movie information, ratings, and reviews. Whether you're a film enthusiast or just looking for your next cinematic experience, Movie Guru has something for everyone." }}" /> -->
     <meta name="keywords" content="movie, film, ratings, reviews, movie database" />
-    <!-- <meta name="subject" content="Explore Movies with Movie Guru" /> -->
     <meta name="language" content="en" />
     <meta name="rating" content="General" />
     <meta name="url" content="{{ config('app.url') }}" />
     <meta name="identifier-URL" content="{{ config('app.url') }}" />
     <meta name="owner" content="Movie Guru" />
     <meta name="author" content="Movie Guru Team, info@movieguru.com" />
-    <!-- <meta name="og:title" content="Discover and Explore Movies with Movie Guru" /> -->
-    <!-- <meta name="og:url" content="{{ config('app.url') }}" /> -->
-    <meta name="og:site_name" content="Movie Guru" />
-    <!-- <meta name="og:description" content="Your go-to source for movie information, ratings, and reviews. Whether you're a film enthusiast or just looking for your next cinematic experience, Movie Guru has something for everyone." /> -->
+    <meta property="og:site_name" content="Movie Guru" />
     <meta name="og:email" content="info@movieguru.com" />
     <meta name="og:country-name" content="India" />
-    <!-- <meta name="og:image" content="{{ asset('/icons/icon-96x96.png')}}" /> -->
-
-    <!-- <meta name="twitter:card" content="Your go-to source for movie information, ratings, and reviews. Whether you're a film enthusiast or just looking for your next cinematic experience, Movie Guru has something for everyone." />
-    <meta property="twitter:domain" content="{{ config('app.url') }}" />
-    <meta property="twitter:url" content="{{ config('app.url') }}" />
-    <meta name="twitter:title" content="Open source alternative of IMDB" />
-    <meta name="twitter:description" content="Your go-to source for movie information, ratings, and reviews. Whether you're a film enthusiast or just looking for your next cinematic experience, Movie Guru has something for everyone." />
-    <meta name="twitter:image" content="{{ asset('/icons/icon-96x96.png')}}" /> -->
 
     <meta name="owner" content="Movie Guru" />
     <meta name="author" content="Movie Guru Team, info@movieguru.com" />
@@ -100,6 +93,10 @@
       }
     }
     </script>
+
+    @isset($structuredData)
+        <script type="application/ld+json" id="page-schema">{!! \Illuminate\Support\Js::encode($structuredData) !!}</script>
+    @endisset
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\DTOs\ShareImage;
 use GdImage;
 
 /**
@@ -11,10 +12,6 @@ use GdImage;
  */
 final readonly class ListShareImageRenderer
 {
-    private const int WIDTH = 1200;
-
-    private const int HEIGHT = 630;
-
     private const int MARGIN = 56;
 
     private const int TEXT_WIDTH = 480;
@@ -37,7 +34,7 @@ final readonly class ListShareImageRenderer
      */
     public function render(string $title, string $subtitle, array $posters): string
     {
-        $canvas = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
+        $canvas = imagecreatetruecolor(ShareImage::WIDTH, ShareImage::HEIGHT);
         imagefill($canvas, 0, 0, $this->color($canvas, 3, 7, 18));
 
         foreach (array_slice($posters, 0, self::COLUMNS * 2) as $index => $poster) {
@@ -59,7 +56,7 @@ final readonly class ListShareImageRenderer
         $height = imagesy($poster);
         $cropWidth = (int) min($width, $height * self::POSTER_WIDTH / self::POSTER_HEIGHT);
         $cropHeight = (int) min($height, $width * self::POSTER_HEIGHT / self::POSTER_WIDTH);
-        $top = intdiv(self::HEIGHT - 2 * self::POSTER_HEIGHT - self::GAP, 2);
+        $top = intdiv(ShareImage::HEIGHT - 2 * self::POSTER_HEIGHT - self::GAP, 2);
 
         imagecopyresampled(
             $canvas,
@@ -81,7 +78,7 @@ final readonly class ListShareImageRenderer
         $extraBold = resource_path('fonts/Figtree-ExtraBold.ttf');
         [$size, $lines] = $this->fit($title, $extraBold);
         $lineHeight = (int) round($size * 1.4);
-        $top = intdiv(self::HEIGHT - count($lines) * $lineHeight, 2);
+        $top = intdiv(ShareImage::HEIGHT - count($lines) * $lineHeight, 2);
 
         imagettftext($canvas, 20, 0, self::MARGIN, self::MARGIN + 24, $this->color($canvas, 98, 141, 255), $bold, 'MOVIE GURU');
 
@@ -89,7 +86,7 @@ final readonly class ListShareImageRenderer
             imagettftext($canvas, $size, 0, self::MARGIN, $top + $number * $lineHeight + $size, $this->color($canvas, 255, 255, 255), $extraBold, $line);
         }
 
-        imagettftext($canvas, 20, 0, self::MARGIN, self::HEIGHT - self::MARGIN, $this->color($canvas, 156, 163, 175), $bold, $subtitle);
+        imagettftext($canvas, 20, 0, self::MARGIN, ShareImage::HEIGHT - self::MARGIN, $this->color($canvas, 156, 163, 175), $bold, $subtitle);
     }
 
     /**
