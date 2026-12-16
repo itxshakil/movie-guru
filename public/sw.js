@@ -15,7 +15,7 @@ const WATCHLIST_CACHE = 'watchlist-cache-v1';
 const ALL_CACHES = [APP_CACHE, SEARCH_CACHE, INFO_CACHE, DYNAMIC_CACHE, POSTER_CACHE, INERTIA_CACHE, WATCHLIST_CACHE];
 
 const STATIC_ASSETS = [
-    '/app.webmanifest',
+    '/manifest.json',
     '/assets/images/screenshots/MOVIE_GURU_HOME_PAGE_SCREENSHOT.png',
     '/assets/images/screenshots/MOVIE_GURU_FEATURES_SCREENSHOT.png',
     '/assets/images/screenshots/MOVIE_GURU_SEARCH_SCREENSHOT.png',
