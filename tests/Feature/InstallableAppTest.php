@@ -11,3 +11,9 @@ it('can be installed from another site', function (): void {
         ->and(file_get_contents(public_path('.htaccess')))
         ->toContain('AddType application/manifest+json .webmanifest');
 });
+
+it('never lets the service worker be cached', function (): void {
+    expect(file_get_contents(public_path('.htaccess')))
+        ->toContain('<FilesMatch "^sw\\.js$">')
+        ->toContain('Header set Cache-Control "no-cache"');
+});

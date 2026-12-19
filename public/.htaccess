@@ -23,3 +23,11 @@ AddType application/manifest+json .webmanifest
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+<IfModule mod_headers.c>
+    # Browsers look for a new service worker on every visit; the host's default week-long cache
+    # would hold a deploy back from visitors until the CDN is purged.
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
