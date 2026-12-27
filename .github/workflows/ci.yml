@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Advisories are published between pushes; a daily audit surfaces them on the day instead of on the next unrelated push.
-  schedule:
-    - cron: '30 3 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -16,7 +13,6 @@ concurrency:
 jobs:
   test:
     name: Lint and test
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
 
     steps:
@@ -66,25 +62,17 @@ jobs:
       - name: JS tests
         run: npm run test:js
 
-  audit:
-    name: Security audit
+  # Fails only for a vulnerable version this pull request brings in. audit.yml watches the rest.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/dependency-review-action@v5
         with:
-          php-version: '8.5'
-          coverage: none
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-
-      # Both audits read the lock files only, so nothing needs installing.
-      - name: Composer audit
-        run: composer audit --locked --abandoned=ignore
-
-      - name: npm audit
-        run: npm audit --audit-level=high
+          fail-on-scopes: runtime, development
