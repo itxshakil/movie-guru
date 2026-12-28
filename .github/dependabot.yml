@@ -14,6 +14,9 @@ updates:
       composer:
         applies-to: version-updates
         patterns: ['*']
+      composer-security:
+        applies-to: security-updates
+        patterns: ['*']
 
   - package-ecosystem: npm
     directory: /
@@ -25,6 +28,9 @@ updates:
     groups:
       npm:
         applies-to: version-updates
+        patterns: ['*']
+      npm-security:
+        applies-to: security-updates
         patterns: ['*']
 
   - package-ecosystem: github-actions
