@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\DeployCommand;
 use App\Jobs\HeartBeat;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -37,6 +39,11 @@ Schedule::command('admin:slow-queries')
 
 Schedule::command('lists:warm')
     ->dailyAt('03:00')->timezone('Asia/Kolkata');
+
+// Once after each deploy, so new lists do not wait for the nightly run.
+Schedule::command('lists:warm')
+    ->everyMinute()
+    ->when(static fn (): bool => Cache::pull(DeployCommand::WARM_LISTS_KEY) === true);
 
 Schedule::command('lists:warm --platforms')
     ->sundays()->at('03:30')->timezone('Asia/Kolkata');

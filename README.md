@@ -15,6 +15,7 @@ with Laravel and Vue, Movie Guru is designed to be efficient, reliable, and easy
 ## Table of Contents
 * [Features](#features)
 * [Technologies Used](#technologies-used)
+* [Deploying](#deploying)
 * [Contributing](#contributing)
 * [Security Vulnerabilities](#security-vulnerabilities)
 * [License](#license)
@@ -34,6 +35,18 @@ with Laravel and Vue, Movie Guru is designed to be efficient, reliable, and easy
 - Laravel
 - Vue
 - [OMDB API](https://www.omdbapi.com)
+
+## Deploying
+
+A push to `main` goes live by itself, and the server then runs Composer.
+When Composer finishes, `php artisan app:deploy` clears the caches, runs new migrations and caches again.
+Within a minute the scheduler runs `lists:warm`, which stores the titles new lists need.
+It does nothing on other machines.
+
+New code is live a few seconds before its migrations run, so a migration should only add things.
+Remove a column or table in a later push, once no code uses it, and back up the database first.
+
+The configuration is cached, so after editing `.env` on the server run `php artisan optimize`.
 
 ## Contributing
 
