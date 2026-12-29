@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 use App\Notifications\DatabaseApproachingMaxConnections;
-use App\Notifications\SlowQueryDetected;
 use App\Services\Core\AdminAlerter;
 use Illuminate\Database\Events\DatabaseBusy;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Notifications\AnonymousNotifiable;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -18,18 +16,18 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 /**
- * A request whose queries add up to more than the slow-query threshold.
+ * A request that raises an alert while it is being answered.
  */
-function registerSlowRoute(): void
+function registerAlertingRoute(): void
 {
-    Route::get('/_test/slow', static function (): string {
-        DB::connection()->logQuery('select 1', [], 150.0);
+    Route::get('/_test/alert', static function (): string {
+        event(new DatabaseBusy('mysql', 90));
 
         return 'done';
     });
 }
 
-test('a slow request still succeeds when the mail server refuses the alert', function (): void {
+test('a request still succeeds when the mail server refuses the alert', function (): void {
     Mail::extend('refusing', static fn (): AbstractTransport => new class extends AbstractTransport
     {
         public function __toString(): string
@@ -52,27 +50,14 @@ test('a slow request still succeeds when the mail server refuses the alert', fun
             $warnings->push($log);
         }
     });
-    registerSlowRoute();
+    registerAlertingRoute();
 
-    $this->get('/_test/slow')->assertSuccessful()->assertSee('done');
+    $this->get('/_test/alert')->assertSuccessful()->assertSee('done');
 
     expect($warnings)->toHaveCount(1)
         ->and($warnings->first()->message)->toBe('Could not send the admin alert email.')
-        ->and($warnings->first()->context['kind'])->toBe('slow-query')
+        ->and($warnings->first()->context['kind'])->toBe('database-busy')
         ->and($warnings->first()->context['error'])->toContain('hostinger_out_ratelimit');
-});
-
-test('a slow request emails the admin about it', function (): void {
-    Notification::fake();
-    config()->set('mail.admin.address', 'admin@movieguru.test');
-    registerSlowRoute();
-
-    $this->get('/_test/slow')->assertSuccessful();
-
-    Notification::assertSentOnDemand(
-        SlowQueryDetected::class,
-        static fn (SlowQueryDetected $notification, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'admin@movieguru.test',
-    );
 });
 
 test('each kind of alert is emailed at most once per window', function (): void {
@@ -84,7 +69,7 @@ test('each kind of alert is emailed at most once per window', function (): void 
 
     $alerter->send('database-busy', $alert());
     $alerter->send('database-busy', $alert());
-    $alerter->send('slow-query', $alert());
+    $alerter->send('slow-queries', $alert());
 
     Notification::assertSentOnDemandTimes(DatabaseApproachingMaxConnections::class, 2);
 
@@ -112,7 +97,7 @@ test('no alert is sent while no admin address is configured', function (): void 
     $this->withoutDefer();
     config()->set('mail.admin.address', '');
 
-    resolve(AdminAlerter::class)->send('slow-query', new DatabaseApproachingMaxConnections('mysql', 90));
+    resolve(AdminAlerter::class)->send('slow-queries', new DatabaseApproachingMaxConnections('mysql', 90));
 
     Notification::assertNothingSent();
 });

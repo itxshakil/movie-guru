@@ -32,6 +32,9 @@ Schedule::command('admin:digest weekly')
 Schedule::command('admin:digest monthly')
     ->monthlyOn(1, '08:00');
 
+Schedule::command('admin:slow-queries')
+    ->dailyAt('08:00');
+
 Schedule::command('lists:warm')
     ->dailyAt('03:00')->timezone('Asia/Kolkata');
 

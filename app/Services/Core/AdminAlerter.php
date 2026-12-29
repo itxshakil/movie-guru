@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Notification as NotificationSender;
 use Throwable;
 
 /**
- * Emails operational alerts (slow queries, a busy database) to the site admin.
+ * Emails operational alerts (a busy database, hidden lists, the slow query summary) to the site admin.
  *
  * Each kind of alert is sent at most once per window, after the response, and a failed send is only
  * logged: an alert must never break the request that triggered it or flood the outgoing mail quota.
@@ -30,8 +30,7 @@ final readonly class AdminAlerter
 
     public function send(string $kind, Notification $notification): void
     {
-        // Everything waits for the response: a slow-query alert is raised from inside a query listener,
-        // where touching a database-backed cache would run another query and raise the alert again.
+        // Everything waits for the response, so a slow mail server never holds up a visitor.
         defer(function () use ($kind, $notification): void {
             $address = (string) config('mail.admin.address');
             $key = 'admin-alert:' . $kind;

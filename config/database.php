@@ -21,6 +21,12 @@ return [
     'default' => env('DB_CONNECTION', 'mysql'),
 
     /*
+    | A single query that takes this many milliseconds or more is logged and listed in the daily slow query email.
+    | The shared host often adds 200 to 450 ms to an indexed lookup, so a lower limit reports the host, not the query.
+    */
+    'slow_query_ms' => (int) env('DB_SLOW_QUERY_MS', 500),
+
+    /*
     |--------------------------------------------------------------------------
     | Database Connections
     |--------------------------------------------------------------------------

@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Notifications\DatabaseApproachingMaxConnections;
-use App\Notifications\SlowQueryDetected;
 use App\Services\Core\AdminAlerter;
+use App\Services\Core\SlowQueryLog;
 use App\Services\CuratedListRepository;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\DatabaseBusy;
 use Illuminate\Database\Events\QueryExecuted;
@@ -59,8 +58,10 @@ final class AppServiceProvider extends ServiceProvider
             ));
         });
 
-        DB::whenQueryingForLongerThan(100, function (Connection $connection, QueryExecuted $event): void {
-            $this->app->make(AdminAlerter::class)->send('slow-query', new SlowQueryDetected($connection, $event));
+        DB::listen(function (QueryExecuted $event): void {
+            if ($event->time >= config()->integer('database.slow_query_ms')) {
+                $this->app->make(SlowQueryLog::class)->record($event);
+            }
         });
 
         RateLimiter::for('api', static fn (Request $request) => Limit::perMinute(60)->by(

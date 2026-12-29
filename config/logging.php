@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -104,6 +105,15 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => 14,
             'replace_placeholders' => true,
+        ],
+
+        // One JSON object per line; admin:slow-queries reads it back. The level ignores LOG_LEVEL so nothing is dropped.
+        'slow-query' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/slow-query.log'),
+            'level' => 'debug',
+            'days' => 28,
+            'formatter' => JsonFormatter::class,
         ],
 
         'slack' => [
