@@ -21,5 +21,10 @@ return [
         ['imdb_id' => 'tt2861424', 'why' => 'Chaotic science adventures with a bleak streak under the jokes.'],
         ['imdb_id' => 'tt10332508', 'why' => 'A caveman and a dinosaur survive together, almost without a word.'],
         ['imdb_id' => 'tt6517102', 'why' => 'Gothic monster hunting with sharp writing and fierce fights.'],
+        ['imdb_id' => 'tt21056886', 'why' => 'Survivors of a wreck on a planet where every living thing is a surprise.'],
+        ['imdb_id' => 'tt28093628', 'why' => 'Two old classmates, a mushroom that heals anything and people who want it gone.'],
+        ['imdb_id' => 'tt8101850', 'why' => "A car crash loosens a woman's grip on time, painted over real performances."],
+        ['imdb_id' => 'tt0373732', 'why' => 'Two brothers from Chicago in a quiet suburb, satire with sharp teeth.'],
+        ['imdb_id' => 'tt7658402', 'why' => 'She leaves the Joker and starts her own crew, rude and surprisingly romantic.'],
     ],
 ];

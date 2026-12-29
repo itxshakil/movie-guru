@@ -22,5 +22,9 @@ return [
         ['imdb_id' => 'tt2397535', 'why' => 'A time-travelling agent and a paradox that folds in on itself.'],
         ['imdb_id' => 'tt0485947', 'why' => 'One man lives every version of his life, a film about the choices we never made.'],
         ['imdb_id' => 'tt0079944', 'why' => 'Three men walk into a forbidden zone that grants wishes, slow and hypnotic.'],
+        ['imdb_id' => 'tt0166924', 'why' => 'A hopeful actress and a woman with no memory, in a dream you will want to decode.'],
+        ['imdb_id' => 'tt2316411', 'why' => 'A man meets his exact double, and the last shot will start an argument.'],
+        ['imdb_id' => 'tt8228288', 'why' => 'A prison where food comes down floor by floor, a simple idea that cuts deep.'],
+        ['imdb_id' => 'tt1706620', 'why' => 'The last people alive ride one train, with the poor at the back and a long way to the front.'],
     ],
 ];

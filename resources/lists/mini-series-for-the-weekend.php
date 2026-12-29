@@ -21,5 +21,7 @@ return [
         ['imdb_id' => 'tt7049682', 'why' => 'A bold, strange sequel that takes the superhero story somewhere serious.'],
         ['imdb_id' => 'tt9815454', 'why' => 'A young woman leaves her closed community for Berlin, quiet and tense.'],
         ['imdb_id' => 'tt5580146', 'why' => "Two strangers in a drug trial drift through each other's dreams."],
+        ['imdb_id' => 'tt7493974', 'why' => 'A damaged veteran protects a minister he cannot stand, and the first twenty minutes are unbearable.'],
+        ['imdb_id' => 'tt23055142', 'why' => 'Two brothers, a New York restaurant and debts that follow one of them home.'],
     ],
 ];
