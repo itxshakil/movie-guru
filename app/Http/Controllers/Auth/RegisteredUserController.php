@@ -49,6 +49,9 @@ final class RegisteredUserController extends Controller
 
         Auth::login($user);
 
+        // Pages in the browser history embed the previous user, so Back has to fetch them again.
+        Inertia::clearHistory();
+
         return redirect('/');
     }
 }

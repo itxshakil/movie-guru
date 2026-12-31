@@ -60,6 +60,9 @@ final class ProfileController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Pages in the browser history embed the previous user, so Back has to fetch them again.
+        Inertia::clearHistory();
+
         return Redirect::to('/');
     }
 }

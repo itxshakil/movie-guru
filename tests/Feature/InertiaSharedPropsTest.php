@@ -78,3 +78,33 @@ test('an expired page redirects back with an error flash', function (): void {
 
     $response->assertRedirect('/contact')->assertSessionHas('error', 'The page expired, please try again.');
 });
+
+test('signing in or registering makes the browser forget pages from before', function (string $path, array $data): void {
+    User::factory()->create(['email' => 'member@example.com']);
+
+    $this->post($path, $data)->assertRedirect('/');
+
+    $this->assertAuthenticated();
+    $page = $this->get('/watchlist')->inertiaPage();
+    expect($page['clearHistory'])->toBeTrue()->and($page['encryptHistory'])->toBeTrue();
+})->with([
+    'sign in' => ['/login', ['email' => 'member@example.com', 'password' => 'password']],
+    'register' => ['/register', [
+        'name' => 'New Member',
+        'email' => 'new@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]],
+]);
+
+test('leaving an account makes the browser forget its pages', function (string $method, string $path): void {
+    $this->actingAs(User::factory()->create())
+        ->call($method, $path, ['password' => 'password'])
+        ->assertRedirect('/');
+
+    $this->assertGuest();
+    expect($this->get('/watchlist')->inertiaPage()['clearHistory'])->toBeTrue();
+})->with([
+    'sign out' => ['POST', '/logout'],
+    'delete account' => ['DELETE', '/profile'],
+]);

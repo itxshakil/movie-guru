@@ -2,12 +2,12 @@ const DEBUG = false;
 // Item 4: Single shared BroadcastChannel (deduplicated)
 const channel = new BroadcastChannel('service-worker-channel');
 
-const APP_CACHE = 'v-4.18.4';
-const SEARCH_CACHE = 'search-cache-v-4.18.4';
-const INFO_CACHE = 'info-cache-v-4.18.4';
-const DYNAMIC_CACHE = 'dynamic-cache-v-4.18.4';
-const POSTER_CACHE = 'poster-cache-v-4.18.4';
-const INERTIA_CACHE = 'inertia-cache-v-4.18.4';
+const APP_CACHE = 'v-4.18.5';
+const SEARCH_CACHE = 'search-cache-v-4.18.5';
+const INFO_CACHE = 'info-cache-v-4.18.5';
+const DYNAMIC_CACHE = 'dynamic-cache-v-4.18.5';
+const POSTER_CACHE = 'poster-cache-v-4.18.5';
+const INERTIA_CACHE = 'inertia-cache-v-4.18.5';
 // Not versioned: saved titles must survive app updates. Entries are only removed when unsaved.
 const WATCHLIST_CACHE = 'watchlist-cache-v1';
 
@@ -113,72 +113,41 @@ function isFullInertiaRequest(request) {
 }
 
 /**
- * Cache strategy for full Inertia AJAX responses.
- * Responses are tagged with X-SW-Request-Type: inertia.
- * Partial reloads are never cached and always go to network.
+ * Pages embed the signed-in user, so they always come from the network and the cached copy is only
+ * the offline fallback. Copies are tagged with their type ("full" or "inertia") so one is never
+ * served in place of the other. An Inertia search with no copy is queued for Background Sync.
  */
-const cacheInertiaRequest = async (request, maxEntries, maxAge) => {
+const networkFirstPage = async (cacheName, request, maxEntries) => {
     if (!('caches' in self) || request.method !== 'GET') {
         return fetch(request);
     }
 
-    if (!isFullInertiaRequest(request)) {
-        log('Inertia partial reload - bypassing cache', request.url);
-        return fetch(request);
-    }
+    const type = isInertiaRequest(request) ? 'inertia' : 'full';
+    const cache = await caches.open(cacheName);
 
+    let response;
     try {
-        const cache = await caches.open(INERTIA_CACHE);
+        response = await fetch(request);
+    } catch (networkError) {
         const cachedResponse = await cache.match(request);
-
-        if (cachedResponse) {
-            const cachedType = cachedResponse.headers.get('X-SW-Request-Type');
-            const cachedDate = cachedResponse.headers.get('X-SW-Cached-Date');
-            const isExpired = cachedDate && (Date.now() - parseInt(cachedDate, 10)) > maxAge * 1000;
-
-            if (cachedType === 'inertia' && !isExpired) {
-                log('Inertia cache hit', request.url);
-                return cachedResponse;
-            }
-
-            log('Inertia cache miss/expired - evicting', request.url);
-            await cache.delete(request);
+        if (cachedResponse?.headers.get('X-SW-Request-Type') === type) {
+            return cachedResponse;
         }
-
-        let response;
-        try {
-            response = await fetch(request);
-        } catch (networkError) {
-            if (isSearchUrl(request.url)) {
-                await queueOfflineSearch(request.url);
-            }
-            throw networkError;
+        if (isSearchUrl(request.url)) {
+            await queueOfflineSearch(request.url);
         }
-
-        if (response.ok) {
-            const headers = new Headers(response.headers);
-            headers.set('X-SW-Request-Type', 'inertia');
-            headers.set('X-SW-Cached-Date', Date.now().toString());
-
-            const taggedResponse = new Response(await response.clone().arrayBuffer(), {
-                status: response.status,
-                statusText: response.statusText,
-                headers,
-            });
-
-            const allKeys = await cache.keys();
-            if (maxEntries && allKeys.length >= maxEntries) {
-                await cache.delete(allKeys[0]);
-            }
-
-            await cache.put(request, taggedResponse);
-        }
-
-        return response;
-    } catch (error) {
-        logError('Error in cacheInertiaRequest', error);
-        return Response.error();
+        throw networkError;
     }
+
+    if (response.ok) {
+        try {
+            await putTaggedResponse(cache, request, response, maxEntries, type);
+        } catch (error) {
+            logError('Error caching a page', request.url, error);
+        }
+    }
+
+    return response;
 };
 
 // Item 1 & 2: Cache full-page responses only; tag with X-SW-Request-Type: full
@@ -297,9 +266,9 @@ const staleWhileRevalidate = async (event, cacheName, request, maxEntries, maxAg
     return Response.error();
 };
 
-async function putTaggedResponse(cache, request, response, maxEntries) {
+async function putTaggedResponse(cache, request, response, maxEntries, type = 'full') {
     const taggedHeaders = new Headers(response.headers);
-    taggedHeaders.set('X-SW-Request-Type', 'full');
+    taggedHeaders.set('X-SW-Request-Type', type);
     const taggedResponse = new Response(await response.clone().arrayBuffer(), {
         status: response.status,
         statusText: response.statusText,
@@ -744,6 +713,26 @@ async function purgeWatchlistPages() {
         .map((request) => cache.delete(request)));
 }
 
+const SESSION_PATHS = ['/login', '/register', '/logout', '/profile'];
+
+/**
+ * Signing in, signing out and changing or deleting the account make every cached page wrong. They are
+ * dropped before the page hears back, so the next tap can't be answered with the previous person's copy.
+ */
+async function handleSessionChange(request) {
+    const response = await fetch(request);
+
+    const results = await Promise.allSettled([
+        ...[INERTIA_CACHE, DYNAMIC_CACHE, SEARCH_CACHE, INFO_CACHE].map((name) => caches.delete(name)),
+        purgeWatchlistPages(),
+    ]);
+    results
+        .filter((result) => result.status === 'rejected')
+        .forEach((result) => logError('Dropping cached pages failed', result.reason));
+
+    return response;
+}
+
 /**
  * Caches the full detail page and poster of each saved title, plus both watchlist tabs,
  * so the whole watchlist works offline. Anything already cached is skipped.
@@ -801,6 +790,10 @@ async function handleFetch(event) {
     const url = new URL(request.url);
     const isSameOrigin = url.origin === self.location.origin;
 
+    if (isSameOrigin && request.method !== 'GET' && SESSION_PATHS.includes(url.pathname)) {
+        return handleSessionChange(request);
+    }
+
     // Cache-first strategy for static assets
     if (isSameOrigin && STATIC_ASSETS.includes(url.pathname)) {
         return handleAssetRequest(request);
@@ -811,7 +804,7 @@ async function handleFetch(event) {
         return handleAssetRequest(request);
     } else if (isFullInertiaRequest(request)) {
         // Cache full Inertia AJAX requests separately; partial reloads go straight to network
-        return cacheInertiaRequest(request, 30, 5 * 60);
+        return networkFirstPage(INERTIA_CACHE, request, 30);
     } else if (isInertiaRequest(request)) {
         // Partial reloads - always network
         return fetch(request);
@@ -832,6 +825,8 @@ async function handleFetch(event) {
                 return fetch(request);
             }
             return staleWhileRevalidate(event, INFO_CACHE, request, 10, 24 * 60 * 60);
+        } else if (request.mode === 'navigate') {
+            return networkFirstPage(DYNAMIC_CACHE, request, 15);
         } else {
             return cacheRequest(DYNAMIC_CACHE, request, 15, 2 * 24 * 60 * 60);
         }
