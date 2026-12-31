@@ -15,6 +15,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 final class RegisteredUserController extends Controller
 {
@@ -45,9 +46,18 @@ final class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        event(new Registered($user));
-
         Auth::login($user);
+
+        try {
+            event(new Registered($user));
+        } catch (TransportExceptionInterface $transportException) {
+            // The account exists by now, so a mail outage must not end in an error page: they can resend it later.
+            report($transportException);
+            $request->session()->flash(
+                'warning',
+                "We couldn't send your verification email. You can resend it from your profile.",
+            );
+        }
 
         // Pages in the browser history embed the previous user, so Back has to fetch them again.
         Inertia::clearHistory();
