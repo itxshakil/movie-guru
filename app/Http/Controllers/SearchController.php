@@ -62,8 +62,8 @@ final class SearchController extends Controller
         $isBot = $this->botDetectorService->isBot($request);
 
         $page = $request->integer('page', 1);
-        $movieType = $request->get('type');
-        $year = $request->get('year') ? $request->integer('year') : null;
+        $movieType = $request->input('type');
+        $year = $request->input('year') ? $request->integer('year') : null;
 
         $trendingQueries = $trendingQueryService->fetch();
         $defaultSearches = $trendingQueries->count()
