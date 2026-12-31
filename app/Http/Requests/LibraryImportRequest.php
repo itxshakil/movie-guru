@@ -35,6 +35,7 @@ final class LibraryImportRequest extends FormRequest
                 'prohibited_unless:items.*.status,watched',
             ],
             'items.*.watched_at' => ['nullable', 'date'],
+            'items.*.saved_at' => ['nullable', 'date'],
         ];
     }
 }

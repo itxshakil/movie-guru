@@ -90,6 +90,8 @@ const POSTER_MAX = 500;
 const truncate = (text, max) => Array.from(text).slice(0, max).join('');
 const withinLimit = (value, max) => (value != null && String(value).length <= max ? String(value) : null);
 
+const validDate = (value) => (value && !Number.isNaN(Date.parse(value)) ? value : null);
+
 /**
  * Shapes the guest library for POST /library/import so one bad row cannot fail the whole import:
  * rows the server would reject are dropped or trimmed to fit its rules, and duplicates are removed.
@@ -106,9 +108,7 @@ export function prepareGuestImport(items) {
         seen.add(imdbId);
 
         const isWatched = item.status === STATUS.WATCHED;
-        const watchedAt = isWatched && item.watched_at && !Number.isNaN(Date.parse(item.watched_at))
-            ? item.watched_at
-            : null;
+        const watchedAt = isWatched ? validDate(item.watched_at) : null;
 
         return [{
             imdb_id: imdbId,
@@ -118,6 +118,7 @@ export function prepareGuestImport(items) {
             status: isWatched ? STATUS.WATCHED : STATUS.TO_WATCH,
             reaction: isWatched && REACTIONS.includes(item.reaction) ? item.reaction : null,
             watched_at: watchedAt,
+            saved_at: validDate(item.saved_at),
         }];
     });
 }

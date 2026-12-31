@@ -91,7 +91,7 @@ test('the library splits into tabs, newest first', () => {
 test('the guest import keeps valid rows and drops what the server would reject', () => {
     const watched = applyLibraryChange(toLibraryItem(movie, now), {type: 'mark-watched', reaction: 'liked'}, now);
     const rows = prepareGuestImport([
-        {...watched, saved_at: 'x'},
+        {...watched, saved_at: 'not a date'},
         {...toLibraryItem({...movie, imdb_id: 'TT0816692', title: 'Interstellar'}, now)},
         {...toLibraryItem({...movie, imdb_id: 'tt0816692', title: 'Duplicate'}, now)},
         {...toLibraryItem({...movie, imdb_id: 'not-an-id'}, now)},
@@ -107,6 +107,7 @@ test('the guest import keeps valid rows and drops what the server would reject',
             status: 'watched',
             reaction: 'liked',
             watched_at: now.toISOString(),
+            saved_at: null,
         },
         {
             imdb_id: 'tt0816692',
@@ -116,6 +117,7 @@ test('the guest import keeps valid rows and drops what the server would reject',
             status: 'to_watch',
             reaction: null,
             watched_at: null,
+            saved_at: now.toISOString(),
         },
     ]);
 });

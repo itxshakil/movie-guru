@@ -25,6 +25,7 @@ final class LibraryImportController extends Controller
          *     status: string,
          *     reaction?: string|null,
          *     watched_at?: string|null,
+         *     saved_at?: string|null,
          * }>} $validated
          */
         $validated = $request->validated();

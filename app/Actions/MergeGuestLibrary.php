@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class MergeGuestLibrary
 {
+    private const int EARLIEST_SAVED_YEAR = 2000;
+
     /**
      * @param array<int, array{
      *     imdb_id: string,
@@ -26,6 +28,7 @@ final class MergeGuestLibrary
      *     status: string,
      *     reaction?: string|null,
      *     watched_at?: string|null,
+     *     saved_at?: string|null,
      * }> $items
      */
     public function handle(User $user, array $items): void
@@ -46,6 +49,7 @@ final class MergeGuestLibrary
      *     status: string,
      *     reaction?: string|null,
      *     watched_at?: string|null,
+     *     saved_at?: string|null,
      * } $item
      */
     private function mergeItem(User $user, array $item): void
@@ -57,7 +61,7 @@ final class MergeGuestLibrary
         $existing = LibraryItem::query()->forUser($user)->where('imdb_id', $item['imdb_id'])->first();
 
         if ($existing === null) {
-            LibraryItem::query()->create([
+            $newItem = new LibraryItem([
                 'user_id' => $user->id,
                 'imdb_id' => $item['imdb_id'],
                 'title' => $item['title'],
@@ -67,6 +71,8 @@ final class MergeGuestLibrary
                 'reaction' => $reaction,
                 'watched_at' => $watchedAt,
             ]);
+            $newItem->created_at = $this->resolveSavedAt($item['saved_at'] ?? null);
+            $newItem->save();
 
             return;
         }
@@ -88,6 +94,21 @@ final class MergeGuestLibrary
         if ($existing->reaction === null && $reaction !== null) {
             $existing->update(['reaction' => $reaction]);
         }
+    }
+
+    /**
+     * Keeps the watchlist order from the device. Old rows without a date arrive as 1970 and a wrong device clock
+     * can be in the future: both would be stored or sorted wrongly, so they count as saved now.
+     */
+    private function resolveSavedAt(?string $savedAt): Carbon
+    {
+        if ($savedAt === null) {
+            return now();
+        }
+
+        $date = Carbon::parse($savedAt)->setTimezone(config('app.timezone'));
+
+        return $date->year < self::EARLIEST_SAVED_YEAR || $date->isFuture() ? now() : $date;
     }
 
     /**

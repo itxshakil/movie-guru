@@ -158,3 +158,38 @@ test('an import of more than 500 titles is rejected', function (): void {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('items');
 });
+
+test('a new title keeps the date it was saved on the device', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson(route('library.import.store'), ['items' => [
+            guestItem(['saved_at' => '2026-10-02T01:30:00+05:30']),
+        ]])
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.saved_at', '2026-10-01T20:00:00+00:00');
+});
+
+test('a saved date that cannot be right becomes the import time', function (string $savedAt): void {
+    $this->freezeSecond();
+
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('library.import.store'), ['items' => [guestItem(['saved_at' => $savedAt])]])
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.saved_at', now()->toIso8601String());
+})->with([
+    'the epoch, used for old rows without a date' => '1970-01-01T00:00:00.000Z',
+    'a device clock in the future' => '2999-01-01T00:00:00.000Z',
+]);
+
+test('a title already in the account keeps its own saved date', function (): void {
+    $user = User::factory()->create();
+    LibraryItem::factory()->for($user)->create(['imdb_id' => 'tt1375666', 'created_at' => '2026-05-01 10:00:00']);
+
+    $this->actingAs($user)
+        ->postJson(route('library.import.store'), ['items' => [
+            guestItem(['status' => 'watched', 'saved_at' => '2026-10-01T20:00:00+00:00']),
+        ]])
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.saved_at', '2026-05-01T10:00:00+00:00');
+});
