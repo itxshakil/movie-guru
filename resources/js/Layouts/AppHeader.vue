@@ -1,12 +1,15 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import User from '@/Components/Icons/User.vue';
+import UiButton from '@/Components/Ui/UiButton.vue';
 import {Link, router, usePage} from '@inertiajs/vue3';
-import {ref} from 'vue';
+import {computed, ref} from 'vue';
 import {useWatchlist} from '@/Composables/useWatchlist.js';
 import {NAV_ITEMS} from '@/Layouts/navItems.js';
 
 const page = usePage();
 const {watchlist} = useWatchlist();
+const isSignedIn = computed(() => Boolean(page.props.auth?.user));
 
 const titleBarSearch = ref('');
 
@@ -28,7 +31,7 @@ const submitTitleBarSearch = () => {
             <div class="flex lg:flex-1 items-center gap-4">
                 <Link class="app-header__control -m-1.5 p-1.5 flex items-center gap-2 group" href="/">
                     <ApplicationLogo alt="" class="app-header__logo h-9 w-9 transition-transform duration-300 group-hover:scale-105"/>
-                    <span class="app-header__name text-lg font-bold tracking-tight text-gray-900 dark:text-white">Movie Guru</span>
+                    <span class="app-header__name whitespace-nowrap text-lg font-bold tracking-tight text-gray-900 dark:text-white">Movie Guru</span>
                 </Link>
             </div>
 
@@ -67,7 +70,7 @@ const submitTitleBarSearch = () => {
                     :href="route(item.route)"
                     class="app-header__control relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                 >
-                    <component :is="item.icon" class="h-4 w-4 shrink-0"/>
+                    <component :is="item.icon" class="h-4 w-4 hidden shrink-0 lg:block"/>
                     {{ item.label }}
                     <span
                         v-if="item.showsCount && watchlist.length > 0"
@@ -75,6 +78,19 @@ const submitTitleBarSearch = () => {
                     >{{ watchlist.length }}</span>
                 </Link>
             </div>
+
+            <Link
+                v-if="isSignedIn"
+                :href="route('profile.edit')"
+                aria-label="Your account"
+                class="app-header__control app-header__account inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                title="Your account"
+            >
+                <User class="h-5 w-5"/>
+            </Link>
+            <UiButton v-else :href="route('login')" class="app-header__control app-header__account shrink-0 whitespace-nowrap">
+                Sign in
+            </UiButton>
         </nav>
     </header>
 </template>
@@ -131,6 +147,10 @@ nav {
 
     .app-header__search {
         display: block;
+    }
+
+    .app-header__account {
+        height: 1.75rem;
     }
 
     .app-header__watchlist,

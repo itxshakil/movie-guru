@@ -27,9 +27,7 @@ const tabs = computed(() => [
 
 const items = computed(() => (activeTab.value === 'watched' ? watched.value : toWatch.value));
 
-const storageDescription = computed(() => page.props.auth?.user
-    ? 'Synced to your account and available offline.'
-    : 'Saved on this device and available offline. Sign in to keep them in your account.');
+const isSignedIn = computed(() => Boolean(page.props.auth?.user));
 
 const emptyState = computed(() => (activeTab.value === 'watched'
     ? {title: 'Nothing watched yet', body: 'Mark titles as watched from any movie card.'}
@@ -66,7 +64,12 @@ const closeReactionPrompt = ({hadFocus}) => {
         <div class="mx-auto max-w-7xl">
             <div class="mb-6">
                 <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">My watchlist</h1>
-                <p class="mt-1 text-gray-500 dark:text-gray-400">{{ storageDescription }}</p>
+                <p v-if="isSignedIn" class="mt-1 text-gray-500 dark:text-gray-400">Synced to your account and available offline.</p>
+                <p v-else class="mt-1 text-gray-500 dark:text-gray-400">
+                    Saved on this device and available offline.
+                    <Link :href="route('login')" class="font-semibold text-primary-600 hover:underline dark:text-primary-400">Sign in</Link>
+                    to keep them in your account.
+                </p>
             </div>
 
             <nav aria-label="Watchlist sections" class="mb-8 flex gap-1 border-b border-gray-200 dark:border-gray-800">
